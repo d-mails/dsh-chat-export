@@ -35,6 +35,11 @@ window.__ModuleLoader__.load({
         "unnamedConversation": "Untitled conversation",
         "includeReasoning": "Include thinking (off by default)",
         "includeTools": "Include tool calls & results",
+        "includeIntermediate": "Include intermediate assistant messages (off by default)",
+        "coverSession": "Session",
+        "coverExported": "Exported",
+        "coverTurns": "Turns",
+        "pageOf": "Page {current} of {total}",
         "ignoreQuestionsTitle": "Do not export user prompts; keep only assistant replies",
         "ignoreQuestions": "Ignore questioner content (replies only)",
         "selectTurns": "Select turns to export",
@@ -78,6 +83,11 @@ window.__ModuleLoader__.load({
         "unnamedConversation": "未命名对话",
         "includeReasoning": "包含思考过程（默认忽略）",
         "includeTools": "包含工具调用与结果",
+        "includeIntermediate": "包含中间助手消息（默认关闭）",
+        "coverSession": "会话",
+        "coverExported": "导出时间",
+        "coverTurns": "回合数",
+        "pageOf": "第 {current} / {total} 页",
         "ignoreQuestionsTitle": "不导出用户提问，只保留助手回复",
         "ignoreQuestions": "忽略提问内容（只导出回复）",
         "selectTurns": "选择要导出的回合",
@@ -217,11 +227,12 @@ window.__ModuleLoader__.load({
       return origin !== undefined && origin !== 'null' ? origin : 'http://dsh.internal';
     }
 
-    async function postJson(path, body) {
+    async function postJson(path, body, options = {}) {
       const response = await fetch(new URL(path, hostBase()), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
+        signal: options.signal,
       });
       if (!response.ok) {
         const detail = await response.text().catch(() => '');
@@ -465,6 +476,92 @@ ${fragment?.bodyHtml ?? ''}
     }
 
     const PAGE_SLACK = 300; // extra CSS px rendered so the straddling line is fully visible
+    const PAGE_MARGIN_TOP = 40;
+    const PAGE_MARGIN_BOTTOM = 36;
+    const PAGE_BODY_H = A4H - PAGE_MARGIN_TOP - PAGE_MARGIN_BOTTOM;
+
+    function breakCanvasLines(context, text, maxWidth, maxLines) {
+      const lines = [];
+      let line = '';
+      for (const character of String(text ?? '')) {
+        const next = line + character;
+        if (context.measureText(next).width > maxWidth && line !== '') {
+          lines.push(line);
+          line = character;
+          if (lines.length >= maxLines) break;
+        } else {
+          line = next;
+        }
+      }
+      if (line !== '' && lines.length < maxLines) lines.push(line);
+      return lines;
+    }
+
+    function coverCanvas(title, meta) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(A4W * SCALE);
+      canvas.height = Math.round(A4H * SCALE);
+      const context = canvas.getContext('2d');
+      context.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, A4W, A4H);
+      context.fillStyle = '#111827';
+      context.font = '700 34px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      const lines = breakCanvasLines(context, title, A4W - 140, 4);
+      let y = 300;
+      for (const line of lines) {
+        context.fillText(line, 70, y);
+        y += 46;
+      }
+      context.fillStyle = '#6b7280';
+      context.font = '14px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      const rows = [
+        t('coverSession') + ': ' + shortId(meta.sessionId ?? ''),
+        t('coverExported') + ': ' + new Date(meta.exportedAt ?? Date.now()).toLocaleString(),
+        t('coverTurns') + ': ' + (meta.turnCount ?? ''),
+      ];
+      y += 26;
+      for (const row of rows) {
+        context.fillText(row, 70, y);
+        y += 24;
+      }
+      context.fillStyle = '#9ca3af';
+      context.font = '12px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      context.fillText('DSH Chat Export', 70, A4H - 60);
+      return canvas;
+    }
+
+    function composePage(slice, header, pageNumber, pageTotal) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(A4W * SCALE);
+      canvas.height = Math.round(A4H * SCALE);
+      const context = canvas.getContext('2d');
+      context.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, A4W, A4H);
+      context.fillStyle = '#6b7280';
+      context.font = '11px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      const headerLine = breakCanvasLines(context, header, A4W - 140, 1)[0] ?? '';
+      context.fillText(headerLine, 48, 24);
+      context.strokeStyle = '#e5e7eb';
+      context.beginPath();
+      context.moveTo(48, 32);
+      context.lineTo(A4W - 48, 32);
+      context.stroke();
+      const drawnHeight = slice.height / SCALE;
+      context.drawImage(slice, 0, 0, slice.width, slice.height, 0, PAGE_MARGIN_TOP, A4W, drawnHeight);
+      context.strokeStyle = '#e5e7eb';
+      context.beginPath();
+      context.moveTo(48, A4H - PAGE_MARGIN_BOTTOM + 6);
+      context.lineTo(A4W - 48, A4H - PAGE_MARGIN_BOTTOM + 6);
+      context.stroke();
+      context.fillStyle = '#6b7280';
+      context.textAlign = 'center';
+      context.fillText(t('pageOf', { current: pageNumber, total: pageTotal }), A4W / 2, A4H - 14);
+      context.textAlign = 'left';
+      return canvas;
+    }
+
 
     // Analyze one full-page render: find the last content row and the lowest
     // horizontal band of blank rows inside the page window. A row counts as
@@ -476,7 +573,7 @@ ${fragment?.bodyHtml ?? ''}
       const height = canvas.height;
       const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, width, height).data;
       const step = 2;
-      const pagePx = Math.round(A4H * SCALE);
+      const pagePx = Math.round(PAGE_BODY_H * SCALE);
       const minCutPx = Math.round(pagePx * 0.5);
       const maxCutPx = Math.min(pagePx, height - 1);
       let contentBottom = -1;
@@ -523,24 +620,17 @@ ${fragment?.bodyHtml ?? ''}
       return canvas;
     }
 
-    async function buildPdfBlob(fragment, isCancelled = () => false) {
+    async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}) {
       const estimatedHeight = measureExportHeight(fragment);
-      if (estimatedHeight !== null && estimatedHeight > A4H * (MAX_PDF_PAGES + 2)) {
+      if (estimatedHeight !== null && estimatedHeight > PAGE_BODY_H * (MAX_PDF_PAGES + 1)) {
         throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
       }
       const css = cssForRaster(fragment.style);
       const bodyHtml = fragment.bodyHtml;
-      const renderHeight = A4H + PAGE_SLACK;
-      const chunkHeight = PDF_CHUNK_PAGES * A4H + PAGE_SLACK;
-      const jpegPages = [];
+      const renderHeight = PAGE_BODY_H + PAGE_SLACK;
+      const chunkHeight = PDF_CHUNK_PAGES * PAGE_BODY_H + PAGE_SLACK;
+      const slices = [];
       let start = 0;
-      const pushCanvas = (canvas) => {
-        jpegPages.push({
-          bytes: dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.92)),
-          width: canvas.width,
-          height: canvas.height,
-        });
-      };
       for (let guard = 0; guard < 300; guard++) {
         if (isCancelled()) throw new Error('cancelled');
         const chunk = await rasterPage(svgForPage(bodyHtml, css, start, chunkHeight), chunkHeight);
@@ -560,19 +650,19 @@ ${fragment?.bodyHtml ?? ''}
             break;
           }
           let cutCss;
-          if (info.contentBottomCss <= A4H - 0.5) {
-            cutCss = Math.min(A4H, info.contentBottomCss + 6);
+          if (info.contentBottomCss <= PAGE_BODY_H - 0.5) {
+            cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
           } else if (info.cutCss !== null) {
-            cutCss = Math.min(A4H, info.cutCss);
+            cutCss = Math.min(PAGE_BODY_H, info.cutCss);
           } else {
-            cutCss = A4H; // extremely dense block without a gap; last resort
+            cutCss = PAGE_BODY_H; // extremely dense block without a gap; last resort
           }
-          if (cutCss < 8) cutCss = Math.min(A4H, info.contentBottomCss + 6);
+          if (cutCss < 8) cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
           const cutPx = Math.max(1, Math.min(windowCanvas.height, Math.round(cutCss * SCALE)));
-          if (jpegPages.length >= MAX_PDF_PAGES) {
+          if (slices.length >= MAX_PDF_PAGES) {
             throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
           }
-          pushCanvas(copyCanvasWindow(windowCanvas, 0, cutPx));
+          slices.push(copyCanvasWindow(windowCanvas, 0, cutPx));
           start += cutCss;
           offset += cutCss;
           produced++;
@@ -583,14 +673,34 @@ ${fragment?.bodyHtml ?? ''}
         }
         if (finished || produced === 0) break;
       }
-      if (jpegPages.length === 0) {
+      if (slices.length === 0) {
         const blank = document.createElement('canvas');
         blank.width = Math.round(A4W * SCALE);
-        blank.height = Math.round(A4H * SCALE);
+        blank.height = Math.round(PAGE_BODY_H * SCALE);
         const context = blank.getContext('2d');
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, blank.width, blank.height);
-        pushCanvas(blank);
+        slices.push(blank);
+      }
+      const title = fragment.title || t('fallbackTitle');
+      const jpegPages = [];
+      if (meta !== null && typeof meta === 'object' && typeof meta.sessionId === 'string') {
+        const cover = coverCanvas(title, meta);
+        jpegPages.push({
+          bytes: dataUrlToBytes(cover.toDataURL('image/jpeg', 0.92)),
+          width: cover.width,
+          height: cover.height,
+        });
+      }
+      const total = slices.length;
+      for (let index = 0; index < slices.length; index++) {
+        if (isCancelled()) throw new Error('cancelled');
+        const page = composePage(slices[index], title, index + 1, total);
+        jpegPages.push({
+          bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),
+          width: page.width,
+          height: page.height,
+        });
       }
       return assemblePdf(jpegPages);
     }
@@ -627,6 +737,7 @@ ${fragment?.bodyHtml ?? ''}
       const [format, setFormat] = useState('md');
       const [includeReasoning, setIncludeReasoning] = useState(false);
       const [includeTools, setIncludeTools] = useState(false);
+      const [includeIntermediate, setIncludeIntermediate] = useState(false);
       const [ignoreQuestions, setIgnoreQuestions] = useState(false);
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState(null);
@@ -636,6 +747,7 @@ ${fragment?.bodyHtml ?? ''}
       const turnsRequest = useRef(0);
       const busyRef = useRef(false);
       const cancelledRef = useRef(false);
+      const buildAbort = useRef(null);
       busyRef.current = busy;
 
       useEffect(() => {
@@ -735,6 +847,8 @@ ${fragment?.bodyHtml ?? ''}
         }
         cancelledRef.current = false;
         setBusy(true);
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        buildAbort.current = controller;
         try {
           const value = await postJson(BUILD_PATH, {
             sessionId: target,
@@ -742,9 +856,10 @@ ${fragment?.bodyHtml ?? ''}
             lang: currentLang(),
             includeReasoning,
             includeTools,
+            includeIntermediate,
             ignoreQuestions,
             selection: compactSelection(selected, turns.list.length),
-          });
+          }, { signal: controller === null ? undefined : controller.signal });
           const stem = value.fileStem || 'dsh-conversation';
           if (format === 'md') {
             saveBlob(new Blob([value.markdown], { type: 'text/markdown;charset=utf-8' }), stem + '.md');
@@ -755,7 +870,7 @@ ${fragment?.bodyHtml ?? ''}
           } else {
             setNote(t('generatingPdf'));
             try {
-              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current);
+              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta);
               saveBlob(blob, stem + '.pdf');
               setNote(t('exported', { name: stem + '.pdf' }));
             } catch (pdfError) {
@@ -774,9 +889,14 @@ ${fragment?.bodyHtml ?? ''}
             }
           }
         } catch (caught) {
+          if (caught instanceof Error && caught.name === 'AbortError') {
+            setNote(t('cancelled'));
+            return;
+          }
           setError(errorMessage(caught));
           setNote(null);
         } finally {
+          buildAbort.current = null;
           setBusy(false);
         }
       }
@@ -912,6 +1032,7 @@ ${fragment?.bodyHtml ?? ''}
                             children: jsx('select', {
                               value: target,
                               disabled: busy,
+                              'aria-label': t('rowConversation'),
                               onChange: (event) => {
                                 const id = event.target.value;
                                 setTarget(id);
@@ -943,10 +1064,12 @@ ${fragment?.bodyHtml ?? ''}
                           jsx('span', { className: 'dshChatExportRowLabel', children: t('rowFormat') }),
                           jsx('div', {
                             className: 'dshChatExportSeg',
+                            role: 'group',
+                            'aria-label': t('rowFormat'),
                             children: [
-                              jsx('button', { type: 'button', className: format === 'md' ? 'isActive' : '', disabled: busy, onClick: () => setFormat('md'), children: 'Markdown' }),
-                              jsx('button', { type: 'button', className: format === 'html' ? 'isActive' : '', disabled: busy, onClick: () => setFormat('html'), children: 'HTML' }),
-                              jsx('button', { type: 'button', className: format === 'pdf' ? 'isActive' : '', disabled: busy, onClick: () => setFormat('pdf'), children: 'PDF' }),
+                              jsx('button', { type: 'button', className: format === 'md' ? 'isActive' : '', 'aria-pressed': format === 'md', disabled: busy, onClick: () => setFormat('md'), children: 'Markdown' }),
+                              jsx('button', { type: 'button', className: format === 'html' ? 'isActive' : '', 'aria-pressed': format === 'html', disabled: busy, onClick: () => setFormat('html'), children: 'HTML' }),
+                              jsx('button', { type: 'button', className: format === 'pdf' ? 'isActive' : '', 'aria-pressed': format === 'pdf', disabled: busy, onClick: () => setFormat('pdf'), children: 'PDF' }),
                             ],
                           }),
                         ],
@@ -970,6 +1093,13 @@ ${fragment?.bodyHtml ?? ''}
                                 children: [
                                   jsx('input', { type: 'checkbox', checked: includeTools, disabled: busy, onChange: (event) => setIncludeTools(event.target.checked) }),
                                   t('includeTools'),
+                                ],
+                              }),
+                              jsxs('label', {
+                                className: 'dshChatExportCheck',
+                                children: [
+                                  jsx('input', { type: 'checkbox', checked: includeIntermediate, disabled: busy, onChange: (event) => setIncludeIntermediate(event.target.checked) }),
+                                  t('includeIntermediate'),
                                 ],
                               }),
                               jsxs('label', {
@@ -1002,12 +1132,12 @@ ${fragment?.bodyHtml ?? ''}
                             onClick: () => setSelected(new Set()),
                             children: t('clear'),
                           }),
-                          jsx('span', { className: 'dshChatExportCount', children: t('selectedCount', { n: selectedCount, total: targetTurns.length }) }),
+                          jsx('span', { className: 'dshChatExportCount', role: 'status', 'aria-live': 'polite', children: t('selectedCount', { n: selectedCount, total: targetTurns.length }) }),
                         ],
                       }),
                       turnBody,
                       error !== null ? jsx('p', { className: 'dshChatExportError', role: 'alert', children: error }) : null,
-                      note !== null ? jsx('p', { className: 'dshChatExportNote', children: note }) : null,
+                      note !== null ? jsx('p', { className: 'dshChatExportNote', role: 'status', 'aria-live': 'polite', children: note }) : null,
                     ],
                   }),
                   jsxs('div', {
@@ -1017,8 +1147,10 @@ ${fragment?.bodyHtml ?? ''}
                         type: 'button',
                         className: 'dshChatExportSecondary',
                         onClick: () => {
-                          if (busyRef.current) cancelledRef.current = true;
-                          else closeDialog();
+                          if (busyRef.current) {
+                            cancelledRef.current = true;
+                            buildAbort.current?.abort?.();
+                          } else closeDialog();
                         },
                         children: t('cancel'),
                       }),
