@@ -156,9 +156,11 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-chat-export/action';
     const STYLE = [
       '.dshChatExportControls{display:flex;align-items:center;gap:6px}',
-      '.dshChatExportButton{border:1px solid var(--dsw-alias-border-l2);height:32px;color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);cursor:pointer;background:transparent;border-radius:18px;padding:6px 12px;font-size:13px;line-height:20px;white-space:nowrap}',
-      '.dshChatExportButton:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}',
-      '.dshChatExportButton:disabled{color:var(--dsw-alias-label-secondary);cursor:not-allowed}',
+      '.dshChatExportButton{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background var(--ds-transition-duration-slow) var(--ds-ease-in-out),color var(--ds-transition-duration-slow) var(--ds-ease-in-out)}',
+      '.dshChatExportButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+      '.dshChatExportButton:disabled{opacity:.4;cursor:default}',
+      '.dshChatExportButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}',
+      '.dshChatExportButton svg{display:block}',
       '.dshChatExportOverlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.42)}',
       '.dshChatExportDialog{box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(820px,calc(100vh - 40px));overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);box-shadow:0 18px 48px rgba(0,0,0,.28)}',
       '.dshChatExportHead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
@@ -595,6 +597,26 @@ ${fragment?.bodyHtml ?? ''}
 
     // ---- React component ----
 
+    function ExportIcon() {
+      return jsx('svg', {
+        width: 15,
+        height: 15,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': 'true',
+        focusable: 'false',
+        children: [
+          jsx('path', { d: 'M8 2.3v7' }),
+          jsx('path', { d: 'M5.3 6.7 8 9.4l2.7-2.7' }),
+          jsx('path', { d: 'M2.8 10.7v1.5a1.8 1.8 0 0 0 1.8 1.8h6.8a1.8 1.8 0 0 0 1.8-1.8v-1.5' }),
+        ],
+      });
+    }
+
     function ChatExportAction({ sessionId }) {
       useLocaleStore(subscribeLocale, getLocaleRevision);
       const [open, setOpen] = useState(false);
@@ -769,8 +791,9 @@ ${fragment?.bodyHtml ?? ''}
             type: 'button',
             className: 'dshChatExportButton',
             title: t('btnExportTitle'),
+            'aria-label': t('btnExport'),
             onClick: openDialog,
-            children: t('btnExport'),
+            children: jsx(ExportIcon, {}),
           }),
         });
       }
@@ -846,8 +869,9 @@ ${fragment?.bodyHtml ?? ''}
             type: 'button',
             className: 'dshChatExportButton',
             title: t('btnExportTitle'),
+            'aria-label': t('btnExport'),
             onClick: openDialog,
-            children: t('btnExport'),
+            children: jsx(ExportIcon, {}),
           }),
           ReactDOM.createPortal(jsxs('div', {
             className: 'dshChatExportOverlay',

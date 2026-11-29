@@ -6,7 +6,7 @@ Export the current conversation — or any historical session — to **Markdown 
 
 ## Features
 
-- **Pick any conversation**: the “Export chat” button in the session header opens a dialog; it defaults to the current session and lets you choose any other session from a dropdown.
+- **Pick any conversation**: the export icon in the session header opens a dialog; it defaults to the current session and lets you choose any other session from a dropdown.
 - **Three formats**: Markdown, HTML (a self-contained styled page), and PDF (rasterized in the browser, CJK-friendly, no print dialog).
 - **Thinking optional**: reasoning is skipped by default; enable “Include thinking” to export it in collapsible blocks.
 - **Tool calls optional**: tool calls and results are skipped by default; enable “Include tool calls” to export each call’s arguments and result (long results are truncated).
@@ -31,11 +31,11 @@ From a local checkout:
 dsh plugin add ./dsh-chat-export --profile web
 ```
 
-Restart `dsh web` (or reopen DSH) after installing; the “Export chat” button appears at the right of the session header.
+Restart `dsh web` (or reopen DSH) after installing; the export icon appears at the right of the session header.
 
 ## Usage
 
-1. Open any conversation and click **Export chat** in the header.
+1. Open any conversation and click the **export icon** (downward arrow) in the header.
 2. Choose the conversation and format; toggle “Include thinking”, “Include tool calls” and “Ignore questioner content” as needed.
 3. Untick the turns you do not want (all are selected by default).
 4. Click **Export**; the browser downloads `<title>--<short-session-id>.<md|html|pdf>`.
