@@ -8,6 +8,7 @@
 
 import { extractConversation } from './extract.js';
 import { fileStem } from './filename.js';
+import { redactEntries } from './redact.js';
 import { renderHtmlDocument, renderHtmlFragment, renderMarkdown } from './render.js';
 
 export const SESSIONS_PATH = '/api/chat-export.sessions';
@@ -401,6 +402,7 @@ export function createBuildHandler({ readSession, listSessions, trustedHosts = [
     const includeTools = value.includeTools === true;
     const includeIntermediate = value.includeIntermediate === true;
     const ignoreQuestions = value.ignoreQuestions === true;
+    const redact = value.redact !== false;
     const lang = value.lang === 'zh' ? 'zh' : 'en';
     const requestedFormat = value.format === 'md' || value.format === 'html' || value.format === 'pdf'
       ? value.format
@@ -417,6 +419,8 @@ export function createBuildHandler({ readSession, listSessions, trustedHosts = [
     if (ignoreQuestions) {
       selected = selected.map((entry) => ({ ...entry, humans: [] }));
     }
+    const redactions = {};
+    if (redact) selected = redactEntries(selected, redactions);
     let attachmentImages = new Map();
     if (richFormat && attachmentRefs.length > 0) {
       let store;
@@ -439,6 +443,7 @@ export function createBuildHandler({ readSession, listSessions, trustedHosts = [
       fileStem: fileStem(sessionId, title),
       stats,
       meta,
+      redactions,
     };
     if (requestedFormat === 'all' || requestedFormat === 'md') {
       payload.markdown = renderMarkdown(selected, title, { lang });

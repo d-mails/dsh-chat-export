@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Chat Export",
-    "description": "Export a DeepSeek Harness conversation to Markdown, HTML or PDF. Pick any session from the header export icon, choose the turns, optionally include thinking, tool calls or intermediate steps, and keep image attachments. DSH dsh-ui blocks render as real document elements and PDFs get a cover page, running header and page numbers. Export runs locally in your browser; nothing is uploaded."
+    "description": "Export a DeepSeek Harness conversation to Markdown, HTML or PDF. Pick any session from the header export icon, choose the turns, optionally include thinking, tool calls or intermediate steps, keep image attachments, and mask sensitive values. DSH dsh-ui blocks render as real document elements and PDFs get a cover page, running header and page numbers. Export runs locally in your browser; nothing is uploaded."
   }
 }

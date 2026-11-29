@@ -14,6 +14,7 @@ Export the current conversation — or any historical session — to **Markdown 
 - **Thinking optional**: reasoning is skipped by default; enable “Include thinking” to export it in collapsible blocks.
 - **Tool calls optional**: tool calls and results are skipped by default; enable “Include tool calls” to export each call’s arguments and result (long results are truncated).
 - **Intermediate steps optional**: by default each turn exports only its final assistant reply; enable “Include intermediate assistant messages” to keep every assistant step of the turn.
+- **Privacy masking**: by default, API keys/tokens, password fields, local paths, email addresses, phone numbers, IP addresses and private-key blocks are replaced with type labels (`[API_KEY]`, `[PATH]`, …) in every format. The conversation title is left untouched, and the source session is never modified.
 - **Turn selection**: lists every Q&A turn, all selected by default; tick/untick individual turns or select all/clear.
 - **Ignore the questioner**: option to export only assistant replies, dropping user prompts (composable with thinking/tools).
 - **Local-only security**: the plugin reads `sessionQuery` through same-origin host routes; data moves only between the local host process and the local browser.

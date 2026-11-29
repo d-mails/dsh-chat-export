@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { renderHtmlDocument, renderHtmlFragment } from '../src/render.js';
 import { extractConversation } from '../src/extract.js';
 import { collectAttachmentImages } from '../src/production.js';
+import { redactText, redactEntries } from '../src/redact.js';
 
 function surface(type, data, extra = {}) {
   return { type, seq: extra.seq ?? 1, time: 0, data, surfaceOp: 'append', ...extra };
@@ -71,10 +72,10 @@ test('includeIntermediate keeps every assistant step of a turn', () => {
   assert.equal(plain.entries[0].assistantSteps, undefined);
   const full = extractConversation(events, { includeIntermediate: true });
   assert.deepEqual(full.entries[0].assistantSteps, ['step one', 'step two', 'final']);
-  const markdown = renderHtmlDocument(full.entries, 'T');
-  assert.ok(markdown.includes('step one'));
-  assert.ok(markdown.includes('step two'));
-  assert.ok(markdown.includes('final'));
+  const html = renderHtmlDocument(full.entries, 'T');
+  assert.ok(html.includes('step one'));
+  assert.ok(html.includes('step two'));
+  assert.ok(html.includes('final'));
 });
 
 test('collectAttachmentImages reads embeddable images and skips large ones', async () => {
@@ -84,7 +85,7 @@ test('collectAttachmentImages reads embeddable images and skips large ones', asy
     { attachmentId: 'c', mediaType: 'application/pdf', bytes: 10 },
   ];
   const store = {
-    async readImage(ref) {
+    async readImage() {
       return { data: new Uint8Array([1, 2, 3, 4]) };
     },
   };
@@ -101,4 +102,56 @@ test('collectAttachmentImages tolerates unreadable attachments', async () => {
   };
   const images = await collectAttachmentImages(store, [{ attachmentId: 'a', mediaType: 'image/png', bytes: 4 }]);
   assert.equal(images.size, 0);
+});
+
+test('redactText masks tokens, passwords, paths, contacts and IPs', () => {
+  const source = [
+    'token sk-abcdefghijklmnopqrstuvwx and ghp_abcdefghijklmnopqrstuvwx',
+    'Authorization: Bearer abcdefghijklmnop',
+    'api_key = plainvalue123',
+    'password: hunter2',
+    'path /mnt/c/Users/alice/secret.txt and /home/bob/.ssh/id_rsa',
+    'mail alice@example.com phone 13812345678 and +8613812345678',
+    'host 192.168.1.10',
+  ].join('\n');
+  const counts = {};
+  const output = redactText(source, counts);
+  assert.ok(output.includes('[API_KEY]'));
+  assert.ok(output.includes('password: [PASSWORD]'));
+  assert.ok(output.includes('[PATH]'));
+  assert.ok(output.includes('[EMAIL]'));
+  assert.ok(output.includes('[PHONE]'));
+  assert.ok(output.includes('[IP]'));
+  assert.ok(!output.includes('sk-abcdefghijklmnopqrstuvwx'));
+  assert.ok(!output.includes('hunter2'));
+  assert.ok(!output.includes('alice@example.com'));
+  assert.ok(!output.includes('192.168.1.10'));
+  assert.ok((counts.API_KEY ?? 0) >= 3);
+});
+
+test('redactText masks private key blocks and leaves plain text alone', () => {
+  const key = ['-----BEGIN PRIVATE KEY-----', 'MIIEfakefakefake', '-----END PRIVATE KEY-----'].join('\n');
+  const output = redactText('before\n' + key + '\nafter');
+  assert.ok(output.includes('[PRIVATE_KEY]'));
+  assert.ok(!output.includes('MIIEfakefakefake'));
+  assert.equal(redactText('nothing sensitive here'), 'nothing sensitive here');
+});
+
+test('redactEntries covers replies, steps, reasoning and tool payloads', () => {
+  const entries = [{
+    humans: ['use sk-abcdefghijklmnopqrstuvwx'],
+    assistant: 'mail alice@example.com',
+    assistantSteps: ['path /home/bob/x'],
+    reasoning: 'password: hunter2',
+    tools: [{ name: 'bash', arguments: '{"password":"hunter2"}', result: 'host 10.0.0.1' }],
+  }];
+  const [done] = redactEntries(entries);
+  const text = JSON.stringify(done);
+  assert.ok(!text.includes('sk-abcdefghijklmnopqrstuvwx'));
+  assert.ok(!text.includes('alice@example.com'));
+  assert.ok(!text.includes('/home/bob/x'));
+  assert.ok(!text.includes('hunter2'));
+  assert.ok(text.includes('[API_KEY]'));
+  assert.ok(text.includes('[EMAIL]'));
+  assert.ok(text.includes('[PASSWORD]'));
 });

@@ -73,6 +73,7 @@ test('renders a session-list error with retry', () => {
     [false, () => {}],
     [false, () => {}],
     [false, () => {}],
+    [false, () => {}],
     [null, () => {}],
     [null, () => {}],
   ];

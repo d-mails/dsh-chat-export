@@ -8,6 +8,7 @@
 - Print-ready PDF layout: optional cover page (title, session id, export time, turn count), running header and `Page X of Y` footers.
 - Image attachments are embedded into HTML and PDF exports (PNG/JPEG/WebP/GIF, up to 5 MB per image and 30 MB per export).
 - “Include intermediate assistant messages” option; final reply per turn stays the default.
+- Sensitive-data masking (on by default): API keys/tokens, password fields, local paths, emails, phone numbers, IPs and private-key blocks become type-labelled placeholders in every export format.
 - `CHANGELOG.md`.
 
 ### Changed

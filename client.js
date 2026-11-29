@@ -43,6 +43,7 @@ window.__ModuleLoader__.load({
         "pageOf": "Page {current} of {total}",
         "ignoreQuestionsTitle": "Do not export user prompts; keep only assistant replies",
         "ignoreQuestions": "Ignore questioner content (replies only)",
+        "redact": "Mask sensitive data (on by default)",
         "selectTurns": "Select turns to export",
         "selectAll": "Select all",
         "clear": "Clear",
@@ -92,6 +93,7 @@ window.__ModuleLoader__.load({
         "pageOf": "第 {current} / {total} 页",
         "ignoreQuestionsTitle": "不导出用户提问，只保留助手回复",
         "ignoreQuestions": "忽略提问内容（只导出回复）",
+        "redact": "脱敏敏感信息（默认开启）",
         "selectTurns": "选择要导出的回合",
         "selectAll": "全选",
         "clear": "清空",
@@ -741,6 +743,7 @@ ${fragment?.bodyHtml ?? ''}
       const [includeTools, setIncludeTools] = useState(false);
       const [includeIntermediate, setIncludeIntermediate] = useState(false);
       const [ignoreQuestions, setIgnoreQuestions] = useState(false);
+      const [redact, setRedact] = useState(true);
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState(null);
       const [note, setNote] = useState(null);
@@ -860,6 +863,7 @@ ${fragment?.bodyHtml ?? ''}
             includeTools,
             includeIntermediate,
             ignoreQuestions,
+            redact,
             selection: compactSelection(selected, turns.list.length),
           }, { signal: controller === null ? undefined : controller.signal });
           const stem = value.fileStem || 'dsh-conversation';
@@ -1110,6 +1114,13 @@ ${fragment?.bodyHtml ?? ''}
                                 children: [
                                   jsx('input', { type: 'checkbox', checked: ignoreQuestions, disabled: busy, onChange: (event) => setIgnoreQuestions(event.target.checked) }),
                                   t('ignoreQuestions'),
+                                ],
+                              }),
+                              jsxs('label', {
+                                className: 'dshChatExportCheck',
+                                children: [
+                                  jsx('input', { type: 'checkbox', checked: redact, disabled: busy, onChange: (event) => setRedact(event.target.checked) }),
+                                  t('redact'),
                                 ],
                               }),
                             ],
