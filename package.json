@@ -1,7 +1,7 @@
 {
   "name": "dsh-chat-export",
-  "version": "1.8.0",
-  "description": "Export a DeepSeek Harness conversation to Markdown, HTML, or PDF. Choose any session, pick the turns to keep, ignore the questioner's messages, and optionally include thinking and tool calls.",
+  "version": "1.9.0",
+  "description": "Export DeepSeek Harness conversations to Markdown, HTML or PDF with full dsh-ui rendering, print-ready pagination and embedded image attachments. Pick any session, choose turns, ignore the questioner's messages, and optionally include thinking, tool calls and intermediate assistant steps.",
   "license": "MIT",
   "author": "dsh-chat-export contributors",
   "type": "module",
@@ -57,5 +57,5 @@
     "test": "node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js",
     "coverage": "node scripts/check-coverage.mjs 70"
   },
-  "engines": { "node": ">=20" }
+  "engines": { "node": ">=24.9.0" }
 }

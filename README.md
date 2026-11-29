@@ -7,9 +7,13 @@ Export the current conversation — or any historical session — to **Markdown 
 ## Features
 
 - **Pick any conversation**: the export icon in the session header opens a dialog; it defaults to the current session and lets you choose any other session from a dropdown.
-- **Three formats**: Markdown, HTML (a self-contained styled page), and PDF (rasterized in the browser, CJK-friendly, no print dialog).
+- **Three formats**: Markdown, HTML (a self-contained styled page), and PDF (rasterized in the browser, CJK-friendly, print-ready).
+- **dsh-ui aware**: DSH's interactive `dsh-ui` blocks (tables, charts, cards, steps, timelines, diffs and more) are rendered as real document elements in HTML and PDF instead of being flattened or dropped; unsupported block types fall back to a collapsible copy of their source.
+- **Print-ready PDF**: an optional cover page with the conversation title, session id, export time and turn count, plus a running header and `Page X of Y` footers on every page.
+- **Image attachments**: images referenced by the conversation are embedded into HTML and PDF (up to 5 MB per image and 30 MB per export); larger images stay as readable labels.
 - **Thinking optional**: reasoning is skipped by default; enable “Include thinking” to export it in collapsible blocks.
 - **Tool calls optional**: tool calls and results are skipped by default; enable “Include tool calls” to export each call’s arguments and result (long results are truncated).
+- **Intermediate steps optional**: by default each turn exports only its final assistant reply; enable “Include intermediate assistant messages” to keep every assistant step of the turn.
 - **Turn selection**: lists every Q&A turn, all selected by default; tick/untick individual turns or select all/clear.
 - **Ignore the questioner**: option to export only assistant replies, dropping user prompts (composable with thinking/tools).
 - **Local-only security**: the plugin reads `sessionQuery` through same-origin host routes; data moves only between the local host process and the local browser.
@@ -17,18 +21,18 @@ Export the current conversation — or any historical session — to **Markdown 
 
 ## Install
 
-Requires DeepSeek Harness Web (desktop app or `dsh web`) and Node.js ≥ 20.
+Requires DeepSeek Harness Web (desktop app or `dsh web`) and Node.js ≥ 24.9 (the Node floor of DSH 0.2.2).
 
 From GitHub:
 
 ```bash
-dsh plugin add d-mails/dsh-chat-export --profile web
+dsh plugin --profile web add d-mails/dsh-chat-export
 ```
 
 From a local checkout:
 
 ```bash
-dsh plugin add ./dsh-chat-export --profile web
+dsh plugin --profile web add ./dsh-chat-export
 ```
 
 Restart `dsh web` (or reopen DSH) after installing; the export icon appears at the right of the session header.
@@ -36,7 +40,7 @@ Restart `dsh web` (or reopen DSH) after installing; the export icon appears at t
 ## Usage
 
 1. Open any conversation and click the **export icon** (downward arrow) in the header.
-2. Choose the conversation and format; toggle “Include thinking”, “Include tool calls” and “Ignore questioner content” as needed.
+2. Choose the conversation and format; toggle “Include thinking”, “Include tool calls”, “Include intermediate assistant messages” and “Ignore questioner content” as needed.
 3. Untick the turns you do not want (all are selected by default).
 4. Click **Export**; the browser downloads `<title>--<short-session-id>.<md|html|pdf>`.
 
@@ -47,23 +51,25 @@ Restart `dsh web` (or reopen DSH) after installing; the export icon appears at t
 
 ## Notes and limitations
 
-- PDF export rasterizes the exported HTML into a multi-page PDF of **full-page images**. Page breaks are chosen inside whitespace bands of the real rendering; extremely dense blocks without a usable band may still be cut. Because pages are images, PDF text is **not selectable/searchable** and files are larger; generation time grows with conversation length (long chats can be dozens of pages), and there is currently no progress bar or cancel.
+- PDF export rasterizes the exported HTML into a multi-page PDF of **full-page images**. Page breaks are chosen inside whitespace bands of the real rendering; extremely dense blocks without a usable band may still be cut. Because pages are images, PDF text is **not selectable/searchable** and files are larger; generation time grows with conversation length (long chats can be dozens of pages). A Cancel button aborts the request and the rasterization, but there is no progress bar.
 - If the environment cannot generate the PDF directly (or the conversation is too long), it opens a print view so you can “Save as PDF”; if the print view itself cannot open, it downloads HTML instead.
-- Only human messages and each turn’s final assistant reply are exported; intermediate assistant steps are not separate sections (their thinking/tool calls are folded into the turn when those options are enabled).
-- Image and file attachments are represented as readable labels (name, dimensions, size); attachment bytes are not embedded. The Markdown converter does not support math, deeply nested lists, or other advanced syntax.
+- Only human messages and each turn’s final assistant reply are exported by default; intermediate assistant steps are available through the “Include intermediate assistant messages” option.
+- Image attachments are embedded as data URIs, limited to PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export; other files and oversized images are represented as readable labels (name, dimensions, size).
+- `dsh-ui` block types that cannot be rendered as document markup (Mermaid, SVG, 3D scenes, unknown types) fall back to a collapsed copy of their JSON source.
+- The Markdown converter does not support math, deeply nested lists, or other advanced syntax.
 - The session list shows at most 300 sessions and excludes subagent sessions.
 - “Ignore questioner content” is a global toggle, not a per-turn option.
 
 ## Privacy
 
-Export is fully local: the plugin makes no network calls, writes no remote storage, and has no telemetry. Conversation content moves only between the local host process and the local browser that requested it.
+Export is fully local: the plugin makes no outbound network calls, writes no remote storage, and has no telemetry. Conversation content moves only between the local host process and the local browser that requested it, over same-origin routes.
 
 ## Development
 
 Zero runtime dependencies, pure ESM. Host code lives in `index.js` and `src/`; the browser half is `client.js`.
 
 ```bash
-node --test test/core.test.js test/client.test.js test/handlers.test.js
+node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js
 ```
 
 ## License
