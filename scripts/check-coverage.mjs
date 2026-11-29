@@ -7,6 +7,7 @@ const result = spawnSync(process.execPath, [
   'test/core.test.js',
   'test/client.test.js',
   'test/handlers.test.js',
+  'test/features.test.js',
 ], { encoding: 'utf8' });
 
 if (result.stdout) process.stdout.write(result.stdout);

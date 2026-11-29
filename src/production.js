@@ -17,6 +17,9 @@ export const BUILD_PATH = '/api/chat-export.build';
 const MAX_REQUEST_BYTES = 65536;
 const MAX_SESSIONS = 300;
 const MAX_TURN_PREVIEW = 180;
+const MAX_EMBED_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_EMBED_TOTAL_BYTES = 30 * 1024 * 1024;
+const EMBEDDABLE_IMAGE = /^image\/(?:png|jpeg|webp|gif)$/iu;
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -281,8 +284,45 @@ export function selectEntries(entries, selection = undefined) {
   return selected;
 }
 
-function shortPreview(value) {
-  const readable = String(value).replace(/\s+/gu, ' ').trim();
+/**
+ * Read the image attachments referenced by one session and turn them into
+ * data URIs for the exported HTML/PDF. Unreadable or oversized images are
+ * skipped: the document keeps the textual placeholder instead.
+ * @param {{readImage?: Function}|undefined} store
+ * @param {object[]} refs
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function collectAttachmentImages(store, refs) {
+  const images = new Map();
+  if (store === undefined || store === null || typeof store.readImage !== 'function' || !Array.isArray(refs)) {
+    return images;
+  }
+  let total = 0;
+  for (const ref of refs) {
+    if (ref === null || typeof ref !== 'object' || typeof ref.attachmentId !== 'string') continue;
+    if (images.has(ref.attachmentId)) continue;
+    const mediaType = typeof ref.mediaType === 'string' ? ref.mediaType : '';
+    if (!EMBEDDABLE_IMAGE.test(mediaType)) continue;
+    const declared = Number(ref.bytes);
+    if (Number.isFinite(declared) && declared > MAX_EMBED_IMAGE_BYTES) continue;
+    if (total + (Number.isFinite(declared) ? declared : 0) > MAX_EMBED_TOTAL_BYTES) break;
+    try {
+      const stored = await store.readImage(ref);
+      const data = stored?.data;
+      if (!(data instanceof Uint8Array) && !Buffer.isBuffer(data)) continue;
+      const buffer = Buffer.from(data);
+      if (buffer.byteLength === 0 || buffer.byteLength > MAX_EMBED_IMAGE_BYTES) continue;
+      if (total + buffer.byteLength > MAX_EMBED_TOTAL_BYTES) break;
+      total += buffer.byteLength;
+      images.set(ref.attachmentId, `data:${mediaType};base64,${buffer.toString('base64')}`);
+    } catch {
+      // A missing or corrupt attachment must not abort the whole export.
+    }
+  }
+  return images;
+}
+
+function shortPreview(value) {  const readable = String(value).replace(/\s+/gu, ' ').trim();
   let head = '';
   let count = 0;
   for (const character of readable) {
@@ -352,38 +392,62 @@ export function createTurnsHandler({ readSession, listSessions, trustedHosts = [
   }, admitRequest);
 }
 
-export function createBuildHandler({ readSession, listSessions, trustedHosts = [], onError = () => {}, admitRequest, requestTimeoutMs }) {
+export function createBuildHandler({ readSession, listSessions, trustedHosts = [], onError = () => {}, admitRequest, requestTimeoutMs, getAttachments }) {
   return (request, response) => handle(request, response, trustedHosts, onError, async () => {
     const value = await readJsonBody(request, requestTimeoutMs);
     const sessionId = sessionIdOf(value);
     await assertVisible(listSessions, sessionId);
     const includeReasoning = value.includeReasoning === true;
     const includeTools = value.includeTools === true;
+    const includeIntermediate = value.includeIntermediate === true;
     const ignoreQuestions = value.ignoreQuestions === true;
     const lang = value.lang === 'zh' ? 'zh' : 'en';
     const requestedFormat = value.format === 'md' || value.format === 'html' || value.format === 'pdf'
       ? value.format
       : 'all';
+    const richFormat = requestedFormat === 'all' || requestedFormat === 'html' || requestedFormat === 'pdf';
     const snapshot = canonicalSnapshot(sessionId, await readSession(sessionId));
-    const { title, entries, stats } = extractConversation(snapshot.events, { includeReasoning, includeTools });
+    const { title, entries, stats, attachments: attachmentRefs } = extractConversation(snapshot.events, {
+      includeReasoning,
+      includeTools,
+      includeIntermediate,
+      embedImages: richFormat,
+    });
     let selected = selectEntries(entries, value.selection);
     if (ignoreQuestions) {
       selected = selected.map((entry) => ({ ...entry, humans: [] }));
     }
+    let attachmentImages = new Map();
+    if (richFormat && attachmentRefs.length > 0) {
+      let store;
+      try {
+        store = typeof getAttachments === 'function' ? getAttachments() : undefined;
+      } catch {
+        store = undefined;
+      }
+      attachmentImages = await collectAttachmentImages(store, attachmentRefs);
+    }
+    const meta = {
+      sessionId,
+      exportedAt: Date.now(),
+      turnCount: selected.length,
+    };
+    const renderOptions = { lang, attachments: attachmentImages, meta };
     const payload = {
       sessionId,
       title: title ?? null,
       fileStem: fileStem(sessionId, title),
       stats,
+      meta,
     };
     if (requestedFormat === 'all' || requestedFormat === 'md') {
       payload.markdown = renderMarkdown(selected, title, { lang });
     }
     if (requestedFormat === 'all' || requestedFormat === 'html') {
-      payload.html = renderHtmlDocument(selected, title, { lang });
+      payload.html = renderHtmlDocument(selected, title, renderOptions);
     }
     if (requestedFormat === 'all' || requestedFormat === 'pdf') {
-      payload.fragment = renderHtmlFragment(selected, title, { lang });
+      payload.fragment = renderHtmlFragment(selected, title, renderOptions);
     }
     writeJson(response, 200, payload);
   }, admitRequest);

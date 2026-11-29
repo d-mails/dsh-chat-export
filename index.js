@@ -49,6 +49,7 @@ export function apply(ctx) {
     listSessions: () => ctx.sessionQuery.listSessions(),
     readTitleSnapshots: (sessionIds) => ctx.sessionQuery.readTitleSnapshots(sessionIds),
     readSession: (sessionId) => ctx.sessionQuery.readSession(sessionId),
+    getAttachments: () => ctx.get?.('attachments'),
     onError: (error) => {
       try {
         ctx.logger?.warn?.(error instanceof Error ? error : new Error(String(error)));

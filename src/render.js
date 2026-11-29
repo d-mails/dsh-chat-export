@@ -104,7 +104,9 @@ function escapeWrapperTags(markdown) {
 }
 
 function roleSection(roleLabel, message, lang) {
-  return `> **${roleLabel}**\n\n${protectMarkdownFences(expandUiFences(message, lang))}`;
+  const readable = expandUiFences(message, lang)
+    .replace(/!\[([^\]]*)\]\(attachment:[^)\s]+\)/gu, (match, alt) => (alt !== '' ? `[Image: ${alt}]` : '[Image]'));
+  return `> **${roleLabel}**\n\n${protectMarkdownFences(readable)}`;
 }
 
 function mdCell(value) {
@@ -326,6 +328,377 @@ function uiSpecToMarkdown(spec, lang) {
   return out.join('\n\n');
 }
 
+/* ---- GenUI (dsh-ui) HTML rendering -------------------------------------- */
+
+function uiValue(value) {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+function uiInline(value, lang) {
+  const text = uiValue(value).trim();
+  return text === '' ? '' : markdownToHtml(text, lang);
+}
+
+function uiImageSource(item, options) {
+  const key = typeof item?.attachmentId === 'string'
+    ? item.attachmentId
+    : (typeof item?.src === 'string' ? item.src : '');
+  if (key === '') return null;
+  const table = options?.attachments;
+  const found = table instanceof Map ? table.get(key) : table?.[key];
+  return typeof found === 'string' ? found : null;
+}
+
+function uiImage(item, options) {
+  const alt = uiValue(item?.alt ?? item?.label ?? item?.name);
+  const source = uiImageSource(item, options);
+  if (source === null) {
+    const fallback = alt !== '' ? alt : uiValue(item?.src);
+    return `<span class="dsh-img-note">[Image${fallback !== '' ? ': ' + escapeInline(fallback) : ''}]</span>`;
+  }
+  return `<img class="dsh-ui-image" src="${escapeInline(source)}" alt="${escapeInline(alt)}">`;
+}
+
+function uiChart(item) {
+  const data = Array.isArray(item?.data) ? item.data : [];
+  const values = data.map((point) => Number(point?.value));
+  const max = Math.max(1, ...values.filter((value) => Number.isFinite(value)).map((value) => Math.abs(value)));
+  const rows = data.map((point, index) => {
+    const label = escapeInline(uiValue(point?.label ?? point?.name));
+    const raw = Number.isFinite(values[index]) ? values[index] : 0;
+    const width = Math.max(0, Math.min(100, Math.round((Math.abs(raw) / max) * 100)));
+    return `<div class="dsh-ui-chart-row"><span class="dsh-ui-chart-label">${label}</span><span class="dsh-ui-chart-track"><span class="dsh-ui-chart-bar" style="width:${width}%"></span></span><span class="dsh-ui-chart-value">${escapeInline(uiValue(raw))}</span></div>`;
+  }).join('');
+  return `<div class="dsh-ui-chart">${rows}</div>`;
+}
+
+function uiTree(nodes, depth = 0) {
+  if (!Array.isArray(nodes)) return '';
+  const items = nodes.map((node) => {
+    const name = escapeInline(uiValue(node?.name));
+    const children = uiTree(node?.children, depth + 1);
+    return `<li>${name}${children}</li>`;
+  }).join('');
+  return `<ul class="dsh-ui-file-tree">${items}</ul>`;
+}
+
+function uiRawDetails(type, item) {
+  const label = uiValue(item?.title ?? type);
+  let payload;
+  try {
+    payload = JSON.stringify(item, null, 2);
+  } catch {
+    payload = '';
+  }
+  return `<details class="dsh-ui-raw"><summary>${escapeInline(label || type)}</summary><pre class="dsh-code"><code>${escapeInline(payload)}</code></pre></details>`;
+}
+
+function uiSpecToHtml(spec, lang = 'en', options = {}) {
+  if (spec === null || typeof spec !== 'object') return '';
+  const out = [];
+  if (typeof spec.title === 'string' && spec.title.trim() !== '') {
+    out.push(`<div class="dsh-ui-title">${escapeInline(spec.title.trim())}</div>`);
+  }
+  const walk = (items) => {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      if (item === null || typeof item !== 'object') continue;
+      switch (item.type) {
+        case 'table': {
+          if (!Array.isArray(item.columns) || !Array.isArray(item.rows)) break;
+          const head = item.columns.map((column) => `<th>${escapeInline(uiValue(column))}</th>`).join('');
+          const rows = item.rows.map((row) => {
+            const cells = item.columns.map((_column, index) => `<td>${escapeInline(uiValue(Array.isArray(row) ? row[index] : ''))}</td>`).join('');
+            return `<tr>${cells}</tr>`;
+          }).join('');
+          out.push(`<table class="dsh-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`);
+          break;
+        }
+        case 'chart':
+          out.push(uiChart(item));
+          break;
+        case 'keyvalue': {
+          if (!Array.isArray(item.pairs)) break;
+          const rows = item.pairs.map((pair) => `<dt>${escapeInline(uiValue(pair?.key))}</dt><dd>${escapeInline(uiValue(pair?.value))}</dd>`).join('');
+          out.push(`<dl class="dsh-ui-keyvalue">${rows}</dl>`);
+          break;
+        }
+        case 'list': {
+          if (!Array.isArray(item.items)) break;
+          const rows = item.items.map((entry) => {
+            const text = typeof entry === 'string' ? entry : (entry?.content ?? entry?.label ?? entry?.title ?? '');
+            return `<li>${uiInline(text, lang)}</li>`;
+          }).join('');
+          out.push(`<ul class="dsh-ui-list">${rows}</ul>`);
+          break;
+        }
+        case 'steps': {
+          if (!Array.isArray(item.steps)) break;
+          const rows = item.steps.map((step) => `<li>${uiInline(step?.title ?? step?.content ?? '', lang)}</li>`).join('');
+          out.push(`<ol class="dsh-ui-steps">${rows}</ol>`);
+          break;
+        }
+        case 'callout':
+          if (typeof item.content === 'string' && item.content.trim() !== '') {
+            const tone = typeof item.tone === 'string' ? item.tone.replace(/[^a-z-]/giu, '') : 'info';
+            out.push(`<div class="dsh-ui-callout dsh-ui-callout-${tone}">${uiInline(item.content, lang)}</div>`);
+          }
+          break;
+        case 'text':
+          if (typeof item.content === 'string' && item.content.trim() !== '') out.push(uiInline(item.content, lang));
+          break;
+        case 'divider':
+          out.push(typeof item.label === 'string' && item.label.trim() !== ''
+            ? `<div class="dsh-ui-divider"><span>${escapeInline(item.label.trim())}</span></div>`
+            : '<hr>');
+          break;
+        case 'stat':
+          out.push(`<div class="dsh-ui-stat"><span class="dsh-ui-stat-label">${escapeInline(uiValue(item.label))}</span><span class="dsh-ui-stat-value">${escapeInline(uiValue(item.value))}</span></div>`);
+          break;
+        case 'progress': {
+          const numeric = Number(item.value);
+          const width = Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : 0;
+          const text = `${escapeInline(uiValue(item.value))}${Number.isFinite(numeric) ? '%' : ''}`;
+          out.push(`<div class="dsh-ui-progress"><span class="dsh-ui-progress-label">${escapeInline(uiValue(item.label))}</span><span class="dsh-ui-progress-track"><span class="dsh-ui-progress-bar" style="width:${width}%"></span></span><span class="dsh-ui-progress-value">${text}</span></div>`);
+          break;
+        }
+        case 'badge':
+          if (typeof item.label === 'string' && item.label.trim() !== '') out.push(`<span class="dsh-ui-badge">${escapeInline(item.label.trim())}</span>`);
+          break;
+        case 'breadcrumb':
+          if (Array.isArray(item.items)) out.push(`<div class="dsh-ui-breadcrumb">${item.items.map((entry) => escapeInline(uiValue(entry))).join('<span class="dsh-ui-breadcrumb-sep">/</span>')}</div>`);
+          break;
+        case 'timeline':
+          if (Array.isArray(item.items)) {
+            const rows = item.items.map((entry) => `<li><span class="dsh-ui-timeline-title">${escapeInline(uiValue(entry?.title))}</span>${entry?.time ? `<span class="dsh-ui-timeline-time">${escapeInline(uiValue(entry.time))}</span>` : ''}${entry?.desc ? `<div class="dsh-ui-timeline-desc">${uiInline(entry.desc, lang)}</div>` : ''}</li>`).join('');
+            out.push(`<ul class="dsh-ui-timeline">${rows}</ul>`);
+          }
+          break;
+        case 'diff':
+          if (Array.isArray(item.diffs)) {
+            const blocks = item.diffs.map((diff) => `<div class="dsh-ui-diff"><div class="dsh-ui-diff-path">${escapeInline(uiValue(diff?.path))}</div><pre class="dsh-code"><code class="language-diff">${escapeInline(uiValue(diff?.oldText))}</code></pre><pre class="dsh-code"><code class="language-diff">${escapeInline(uiValue(diff?.newText))}</code></pre></div>`).join('');
+            out.push(blocks);
+          }
+          break;
+        case 'json':
+          out.push(`<pre class="dsh-code"><code class="language-json">${escapeInline(JSON.stringify(item.value ?? null, null, 2))}</code></pre>`);
+          break;
+        case 'code':
+          if (typeof item.code === 'string') out.push(`<pre class="dsh-code"><code class="language-${escapeInline(uiValue(item.lang) || 'text')}">${escapeInline(item.code)}</code></pre>`);
+          break;
+        case 'image':
+          out.push(uiImage(item, options));
+          break;
+        case 'image-group':
+          if (Array.isArray(item.items)) out.push(`<div class="dsh-ui-image-group">${item.items.map((image) => uiImage(image, options)).join('')}</div>`);
+          break;
+        case 'compare': {
+          const cell = (side, label) => `<div class="dsh-ui-compare-cell"><div class="dsh-ui-compare-label">${label}</div>${uiImage(side ?? {}, options)}</div>`;
+          out.push(`<div class="dsh-ui-compare">${cell(item.before, 'Before')}${cell(item.after, 'After')}</div>`);
+          break;
+        }
+        case 'file-tree':
+          if (Array.isArray(item.items)) out.push(uiTree(item.items));
+          break;
+        case 'hero':
+          out.push(`<div class="dsh-ui-hero">${item.title ? `<div class="dsh-ui-hero-title">${escapeInline(uiValue(item.title))}</div>` : ''}${item.subtitle ? `<div class="dsh-ui-hero-subtitle">${uiInline(item.subtitle, lang)}</div>` : ''}${item.label ? `<div class="dsh-ui-hero-meta">${escapeInline(uiValue(item.label))}: ${escapeInline(uiValue(item.value))}</div>` : ''}</div>`);
+          break;
+        case 'card':
+        case 'row':
+        case 'col':
+        case 'grid':
+        case 'carousel': {
+          const cls = `dsh-ui-${item.type}`;
+          const title = typeof item.title === 'string' && item.title.trim() !== ''
+            ? `<div class="dsh-ui-card-title">${escapeInline(item.title.trim())}</div>`
+            : '';
+          const before = out.length;
+          walk(item.items);
+          const body = out.splice(before).join('');
+          out.push(`<div class="${cls}">${title}${body}</div>`);
+          break;
+        }
+        case 'tabs':
+          if (Array.isArray(item.tabs)) {
+            const sections = item.tabs.map((tab) => {
+              const before = out.length;
+              walk(tab?.items);
+              const body = out.splice(before).join('');
+              return `<div class="dsh-ui-tab"><div class="dsh-ui-tab-label">${escapeInline(uiValue(tab?.label))}</div>${body}</div>`;
+            }).join('');
+            out.push(`<div class="dsh-ui-tabs">${sections}</div>`);
+          }
+          break;
+        case 'accordion':
+          if (Array.isArray(item.items)) {
+            const sections = item.items.map((section) => {
+              const before = out.length;
+              walk(section?.items);
+              const body = out.splice(before).join('');
+              return `<details class="dsh-ui-accordion"><summary>${escapeInline(uiValue(section?.title))}</summary>${body}</details>`;
+            }).join('');
+            out.push(sections);
+          }
+          break;
+        case 'input':
+        case 'textarea':
+          out.push(`<div class="dsh-ui-field"><span class="dsh-ui-field-label">${escapeInline(uiValue(item.label ?? item.id))}</span><span class="dsh-ui-field-value">${escapeInline(uiValue(item.value))}</span></div>`);
+          break;
+        case 'select':
+        case 'segmented-control':
+        case 'date-picker':
+        case 'slider': {
+          const selected = Array.isArray(item.options) && Number.isInteger(item.selected)
+            ? item.options[item.selected]
+            : (item.value ?? '');
+          out.push(`<div class="dsh-ui-field"><span class="dsh-ui-field-label">${escapeInline(uiValue(item.label ?? item.id))}</span><span class="dsh-ui-field-value">${escapeInline(uiValue(selected))}</span></div>`);
+          break;
+        }
+        case 'checkbox':
+        case 'switch':
+          out.push(`<div class="dsh-ui-check">${item.checked === true ? '☑' : '☐'} ${escapeInline(uiValue(item.label))}</div>`);
+          break;
+        case 'radio':
+        case 'quiz': {
+          const options = Array.isArray(item.options) ? item.options : [];
+          const rows = options.map((option, index) => {
+            const text = typeof option === 'string' ? option : uiValue(option?.label);
+            const selected = Number.isInteger(item.selected) && item.selected === index;
+            return `<li>${selected ? '◉' : '○'} ${escapeInline(text)}</li>`;
+          }).join('');
+          out.push(`<div class="dsh-ui-quiz"><div class="dsh-ui-quiz-title">${escapeInline(uiValue(item.label ?? item.question))}</div><ul>${rows}</ul></div>`);
+          break;
+        }
+        case 'choices': {
+          if (typeof item.title === 'string' && item.title.trim() !== '') out.push(`<div class="dsh-ui-title">${escapeInline(item.title.trim())}</div>`);
+          if (typeof item.prompt === 'string' && item.prompt.trim() !== '') out.push(`<p>${escapeInline(item.prompt.trim())}</p>`);
+          if (Array.isArray(item.items)) {
+            const cards = item.items.map((choice) => `<div class="dsh-ui-choice"><div class="dsh-ui-choice-label">${escapeInline(uiValue(choice?.label))}</div>${choice?.hint ? `<div class="dsh-ui-choice-hint">${escapeInline(uiValue(choice.hint))}</div>` : ''}${choice?.meta ? `<div class="dsh-ui-choice-meta">${escapeInline(uiValue(choice.meta))}</div>` : ''}</div>`).join('');
+            out.push(`<div class="dsh-ui-choices">${cards}</div>`);
+          }
+          break;
+        }
+        case 'submit':
+        case 'button':
+          if (typeof item.label === 'string' && item.label.trim() !== '') out.push(`<span class="dsh-ui-button">${escapeInline(item.label.trim())}</span>`);
+          break;
+        case 'link':
+          if (typeof item.label === 'string' && item.label.trim() !== '') {
+            out.push(typeof item.href === 'string' && item.href.trim() !== ''
+              ? markdownToHtml(`[${item.label.trim()}](${item.href.trim()})`, lang)
+              : `<span>${escapeInline(item.label.trim())}</span>`);
+          }
+          break;
+        case 'entity-card':
+          out.push(`<div class="dsh-ui-entity"><div class="dsh-ui-entity-name">${escapeInline(uiValue(item.name))}</div>${item.description ? `<div class="dsh-ui-entity-desc">${uiInline(item.description, lang)}</div>` : ''}${Array.isArray(item.metadata) ? `<dl class="dsh-ui-keyvalue">${item.metadata.map((entry) => `<dt>${escapeInline(uiValue(entry?.label))}</dt><dd>${escapeInline(uiValue(entry?.value))}</dd>`).join('')}</dl>` : ''}</div>`);
+          break;
+        case 'copy':
+        case 'popover':
+          out.push(`<div class="dsh-ui-note"><div class="dsh-ui-note-label">${escapeInline(uiValue(item.label))}</div>${item.text ?? item.content ? `<div class="dsh-ui-note-body">${uiInline(item.text ?? item.content, lang)}</div>` : ''}</div>`);
+          break;
+        case 'svg':
+        case 'mermaid':
+        case 'diagram':
+        case 'scene3d':
+          out.push(uiRawDetails(item.type, item));
+          break;
+        default:
+          if (typeof item.content === 'string' && item.content.trim() !== '') out.push(uiInline(item.content, lang));
+          else out.push(uiRawDetails(uiValue(item.type) || 'component', item));
+          break;
+      }
+      if (Array.isArray(item.children)) walk(item.children);
+    }
+  };
+  walk(spec.items);
+  return out.join('\n');
+}
+
+function uiFenceToHtml(source, lang, options) {
+  let spec;
+  try {
+    spec = JSON.parse(source);
+  } catch {
+    return `<p class="dsh-ui-unparsed">${escapeInline(labelsFor(lang).interactiveTitle(''))}</p>`;
+  }
+  const html = uiSpecToHtml(spec, lang, options);
+  if (html.trim() !== '') return html;
+  const title = spec && typeof spec.title === 'string' ? spec.title.trim() : '';
+  return `<p class="dsh-ui-unparsed">${escapeInline(labelsFor(lang).interactiveTitle(title))}</p>`;
+}
+
+function stashAttachmentImages(text, options) {
+  const images = [];
+  const replaced = String(text).replace(/!\[([^\]]*)\]\(attachment:([^)\s]+)\)/gu, (_match, alt, id) => {
+    const table = options?.attachments;
+    const source = table instanceof Map ? table.get(id) : table?.[id];
+    const index = images.length;
+    images.push(typeof source === 'string'
+      ? `<img class="dsh-ui-image" src="${escapeInline(source)}" alt="${escapeInline(alt)}">`
+      : `<span class="dsh-img-note">[Image${alt !== '' ? ': ' + escapeInline(alt) : ''}]</span>`);
+    return `\u0001${index}\u0001`;
+  });
+  return { text: replaced, images };
+}
+
+function renderRichHtmlSource(text, lang, options) {
+  if (!text.includes('```dsh-ui')) return markdownToHtml(text, lang);
+  const lines = text.split(/\r?\n/u);
+  const out = [];
+  let buffer = [];
+  const flush = () => {
+    if (buffer.length === 0) return;
+    out.push(markdownToHtml(buffer.join('\n'), lang));
+    buffer = [];
+  };
+  let outer = null;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (outer !== null) {
+      buffer.push(line);
+      if (closesFence(line, outer)) outer = null;
+      continue;
+    }
+    const dshFence = /^ {0,3}(`{3,}|~{3,})dsh-ui\b/u.exec(line);
+    if (dshFence !== null) {
+      const fence = { character: dshFence[1][0], length: dshFence[1].length };
+      const body = [];
+      let cursor = index + 1;
+      while (cursor < lines.length && !closesFence(lines[cursor], fence)) {
+        body.push(lines[cursor]);
+        cursor++;
+      }
+      if (cursor < lines.length) {
+        flush();
+        out.push(uiFenceToHtml(body.join('\n').trim(), lang, options));
+        index = cursor;
+        continue;
+      }
+    }
+    const fence = openingFence(line);
+    if (fence !== null) {
+      outer = fence;
+      buffer.push(line);
+      continue;
+    }
+    buffer.push(line);
+  }
+  flush();
+  return out.join('\n');
+}
+
+/**
+ * Convert message Markdown to HTML while rendering ```dsh-ui fences as real
+ * document markup and inlining attached images from the attachments map.
+ */
+export function renderRichHtml(text, lang = 'en', options = {}) {
+  if (typeof text !== 'string' || text === '') return '';
+  const stashed = stashAttachmentImages(text, options);
+  const html = renderRichHtmlSource(stashed.text, lang, options);
+  if (stashed.images.length === 0) return html;
+  return html.replace(/\u0001(\d+)\u0001/gu, (_match, index) => stashed.images[Number(index)] ?? '');
+}
+
 /** Replace GenUI ```dsh-ui fences (rendered as tables/cards in the app) with readable Markdown. */
 export function expandUiFences(text, lang = 'en') {
   if (typeof text !== 'string' || !text.includes('```dsh-ui')) return text;
@@ -400,6 +773,11 @@ function toolSection(tool, lang) {
   return detailsSection(`${L.toolCall} · ${escapeInline(tool.name)}`, parts.join('\n\n'));
 }
 
+function assistantTexts(entry) {
+  if (Array.isArray(entry.assistantSteps) && entry.assistantSteps.length > 0) return entry.assistantSteps;
+  return entry.assistant !== null ? [entry.assistant] : [];
+}
+
 function escapeInline(value) {
   return String(value).replace(/[<>&]/gu, (character) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[character]));
 }
@@ -418,7 +796,8 @@ export function renderMarkdown(entries, title = null, options = {}) {
     for (const human of entry.humans ?? []) sections.push(roleSection(L.human, human, options.lang));
     if (entry.reasoning) sections.push(detailsSection(L.thinking, entry.reasoning));
     for (const tool of entry.tools ?? []) sections.push(toolSection(tool, options.lang));
-    if (entry.assistant !== null) sections.push(roleSection(L.assistant, entry.assistant, options.lang));
+    const answers = assistantTexts(entry);
+    if (answers.length > 0) for (const answer of answers) sections.push(roleSection(L.assistant, answer, options.lang));
     else sections.push(L.incompleteMarkdown);
   }
   const documentTitle = title ?? L.fallbackTitle;
@@ -466,10 +845,73 @@ details.dsh-details { background: #fbfbfd; border: 1px dashed #d1d5db; border-ra
 details.dsh-details > summary { cursor: pointer; color: #6b7280; font-size: 13px; font-weight: 600; }
 details.dsh-details[open] > summary { margin-bottom: 8px; }
 .dsh-incomplete { color: #b45309; font-style: italic; margin: 0 0 16px; }
+.dsh-ui-title { font-weight: 700; font-size: 15px; margin: 14px 0 8px; }
+.dsh-ui-card, .dsh-ui-row, .dsh-ui-col, .dsh-ui-grid, .dsh-ui-carousel { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; background: #fcfcfd; }
+.dsh-ui-row, .dsh-ui-grid, .dsh-ui-carousel { border: 0; background: transparent; padding: 0; }
+.dsh-ui-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.dsh-ui-grid > * { margin: 0; }
+.dsh-ui-card-title { font-weight: 700; margin: 0 0 8px; }
+.dsh-ui-keyvalue { display: grid; grid-template-columns: minmax(96px, max-content) 1fr; gap: 4px 14px; margin: 0 0 12px; }
+.dsh-ui-keyvalue dt { color: #6b7280; font-weight: 600; }
+.dsh-ui-keyvalue dd { margin: 0; }
+.dsh-ui-list, .dsh-ui-steps, .dsh-ui-timeline, .dsh-ui-file-tree { margin: 0 0 12px; padding-left: 22px; }
+.dsh-ui-callout { border-left: 3px solid #3b82f6; background: #eff6ff; padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 0 0 12px; }
+.dsh-ui-callout-warning { border-color: #f59e0b; background: #fffbeb; }
+.dsh-ui-callout-danger, .dsh-ui-callout-error { border-color: #ef4444; background: #fef2f2; }
+.dsh-ui-callout-success { border-color: #10b981; background: #ecfdf5; }
+.dsh-ui-divider { display: flex; align-items: center; gap: 10px; color: #9ca3af; font-size: 12px; margin: 14px 0; }
+.dsh-ui-divider::before, .dsh-ui-divider::after { content: ""; flex: 1; border-top: 1px solid #e5e7eb; }
+.dsh-ui-stat { display: inline-flex; flex-direction: column; gap: 2px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 14px; margin: 0 8px 12px 0; }
+.dsh-ui-stat-label { color: #6b7280; font-size: 12px; }
+.dsh-ui-stat-value { font-size: 20px; font-weight: 700; }
+.dsh-ui-progress { display: grid; grid-template-columns: minmax(96px, max-content) 1fr max-content; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 13px; }
+.dsh-ui-progress-track { background: #e5e7eb; border-radius: 999px; height: 8px; overflow: hidden; }
+.dsh-ui-progress-bar { display: block; height: 100%; background: #2563eb; border-radius: 999px; }
+.dsh-ui-badge { display: inline-block; border: 1px solid #d1d5db; border-radius: 999px; padding: 1px 9px; font-size: 12px; color: #4b5563; margin: 0 6px 8px 0; }
+.dsh-ui-breadcrumb { color: #6b7280; font-size: 13px; margin: 0 0 12px; }
+.dsh-ui-breadcrumb-sep { margin: 0 6px; color: #d1d5db; }
+.dsh-ui-timeline { list-style: none; padding-left: 0; }
+.dsh-ui-timeline > li { border-left: 2px solid #e5e7eb; padding: 0 0 10px 14px; position: relative; }
+.dsh-ui-timeline > li::before { content: ""; position: absolute; left: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #2563eb; }
+.dsh-ui-timeline-title { font-weight: 600; margin-right: 8px; }
+.dsh-ui-timeline-time { color: #9ca3af; font-size: 12px; }
+.dsh-ui-timeline-desc { color: #4b5563; }
+.dsh-ui-chart { margin: 0 0 12px; }
+.dsh-ui-chart-row { display: grid; grid-template-columns: minmax(88px, max-content) 1fr max-content; align-items: center; gap: 10px; font-size: 13px; margin: 0 0 6px; }
+.dsh-ui-chart-track { background: #eef2f7; border-radius: 4px; height: 14px; overflow: hidden; }
+.dsh-ui-chart-bar { display: block; height: 100%; background: #3b82f6; border-radius: 4px; }
+.dsh-ui-chart-label { color: #4b5563; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-ui-image { max-width: 100%; border-radius: 8px; margin: 0 0 10px; }
+.dsh-ui-image-group, .dsh-ui-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+.dsh-ui-compare-cell { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px; }
+.dsh-ui-compare-label { font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+.dsh-ui-hero { padding: 16px 18px; border-radius: 12px; background: #f3f4f6; margin: 0 0 14px; }
+.dsh-ui-hero-title { font-size: 20px; font-weight: 700; }
+.dsh-ui-hero-subtitle { color: #4b5563; margin-top: 4px; }
+.dsh-ui-hero-meta { color: #6b7280; font-size: 12px; margin-top: 8px; }
+.dsh-ui-tabs, .dsh-ui-tab { margin: 0 0 12px; }
+.dsh-ui-tab-label { font-weight: 700; color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; margin: 10px 0 8px; }
+.dsh-ui-accordion { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.dsh-ui-accordion > summary { cursor: pointer; font-weight: 600; }
+.dsh-ui-field { display: grid; grid-template-columns: minmax(96px, max-content) 1fr; gap: 10px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 7px 10px; margin: 0 0 8px; font-size: 13px; }
+.dsh-ui-field-label { color: #6b7280; }
+.dsh-ui-check { margin: 0 0 6px; }
+.dsh-ui-quiz-title { font-weight: 600; margin: 0 0 4px; }
+.dsh-ui-quiz ul { margin: 0 0 10px; padding-left: 4px; list-style: none; }
+.dsh-ui-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.dsh-ui-choice { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; }
+.dsh-ui-choice-label { font-weight: 600; }
+.dsh-ui-choice-hint, .dsh-ui-choice-meta { color: #6b7280; font-size: 12px; }
+.dsh-ui-button { display: inline-block; border: 1px solid #2563eb; color: #2563eb; border-radius: 8px; padding: 4px 12px; margin: 0 8px 10px 0; font-size: 13px; }
+.dsh-ui-entity, .dsh-ui-note, .dsh-ui-raw { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.dsh-ui-entity-name, .dsh-ui-note-label { font-weight: 600; }
+.dsh-ui-entity-desc, .dsh-ui-note-body { color: #4b5563; }
+.dsh-ui-unparsed { color: #9ca3af; font-style: italic; }
+.dsh-ui-raw > summary { cursor: pointer; color: #6b7280; font-size: 12px; }
 @media print {
   body.dsh-export { background: #ffffff; padding: 0; }
-  .dsh-msg, details.dsh-details { break-inside: avoid; }
-  details.dsh-details { display: block; }
+  .dsh-msg, details.dsh-details, .dsh-ui-card, .dsh-ui-hero { break-inside: avoid; }
+  details.dsh-details, .dsh-ui-accordion { display: block; }
   .dsh-md pre.dsh-code code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 `.trim();
@@ -483,7 +925,7 @@ function htmlParts(entries, title, options = {}) {
     const hasTools = (entry.tools ?? []).length > 0;
     if ((entry.humans?.length ?? 0) === 0 && entry.assistant === null && !entry.reasoning && !hasTools) continue;
     for (const human of entry.humans ?? []) {
-      body.push(`<article class="dsh-msg dsh-msg-human"><div class="dsh-role">${L.human}</div><div class="dsh-md">${markdownToHtml(expandUiFences(human, options.lang), options.lang)}</div></article>`);
+      body.push(`<article class="dsh-msg dsh-msg-human"><div class="dsh-role">${L.human}</div><div class="dsh-md">${renderRichHtml(human, options.lang, options)}</div></article>`);
     }
     if (entry.reasoning) {
       body.push(`<details class="dsh-details"${detailsOpen}><summary>${L.thinking}</summary><div class="dsh-md">${markdownToHtml(entry.reasoning, options.lang)}</div></details>`);
@@ -497,8 +939,11 @@ function htmlParts(entries, title, options = {}) {
         : '';
       body.push(`<details class="dsh-details"${detailsOpen}><summary>${L.toolCall} · ${escapeInline(tool.name)}</summary>${argHtml}${resultHtml}</details>`);
     }
-    if (entry.assistant !== null) {
-      body.push(`<article class="dsh-msg dsh-msg-assistant"><div class="dsh-role">${L.assistant}</div><div class="dsh-md">${markdownToHtml(expandUiFences(entry.assistant, options.lang), options.lang)}</div></article>`);
+    const answers = assistantTexts(entry);
+    if (answers.length > 0) {
+      for (const answer of answers) {
+        body.push(`<article class="dsh-msg dsh-msg-assistant"><div class="dsh-role">${L.assistant}</div><div class="dsh-md">${renderRichHtml(answer, options.lang, options)}</div></article>`);
+      }
     } else {
       body.push(`<p class="dsh-incomplete">${L.incompleteHtml}</p>`);
     }

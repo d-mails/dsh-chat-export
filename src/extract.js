@@ -137,8 +137,15 @@ function analyzeContent(content, stats, sink, analysis = {}) {
       stats.toolResultBlocks++;
     } else if (block.type === 'image') {
       stats.imageBlocks++;
-      const label = attachmentLabel(block, 'image');
-      if (label !== '') parts.push(label);
+      if (analysis.embedImages === true && isRecord(block.attachment) && typeof block.attachment.attachmentId === 'string') {
+        const attachment = block.attachment;
+        const name = typeof attachment.name === 'string' ? attachment.name.trim() : '';
+        if (Array.isArray(analysis.collected)) analysis.collected.push(attachment);
+        parts.push(`![${name.replace(/[\][]/gu, '')}](attachment:${attachment.attachmentId})`);
+      } else {
+        const label = attachmentLabel(block, 'image');
+        if (label !== '') parts.push(label);
+      }
     } else if (block.type === 'file') {
       stats.fileBlocks++;
       parts.push(attachmentLabel(block, 'file'));
@@ -171,12 +178,14 @@ function truncateText(value, max) {
 export function extractConversation(events, options = {}) {
   const includeReasoning = options.includeReasoning === true;
   const includeTools = options.includeTools === true;
+  const includeIntermediate = options.includeIntermediate === true;
   const maxToolResultChars = Number.isSafeInteger(options.maxToolResultChars)
     ? Math.max(200, options.maxToolResultChars)
     : 4000;
   const metadataOnly = options.metadataOnly === true;
   const maxTextChars = Number.isSafeInteger(options.maxTextChars) ? Math.max(1, options.maxTextChars) : null;
-  const analysis = { metadataOnly, maxTextChars };
+  const collected = [];
+  const analysis = { metadataOnly, maxTextChars, embedImages: options.embedImages === true, collected };
 
   const stats = createStats();
   const turns = [];
@@ -345,6 +354,13 @@ export function extractConversation(events, options = {}) {
       hasTools: turn.hasTools,
     };
 
+    if (includeIntermediate) {
+      const steps = turn.assistants
+        .map((item) => item.text)
+        .filter((text) => typeof text === 'string' && text.trim() !== '');
+      entry.assistantSteps = steps.length > 0 ? steps : (answer ? [answer.text] : []);
+    }
+
     if (answer) stats.finalAssistants++;
 
     if (includeTools) {
@@ -362,5 +378,5 @@ export function extractConversation(events, options = {}) {
     entries.push(entry);
   }
 
-  return { title, entries, stats };
+  return { title, entries, stats, attachments: collected };
 }
