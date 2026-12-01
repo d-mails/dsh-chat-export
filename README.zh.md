@@ -1,8 +1,32 @@
-# DSH Chat Export
+<p align="center">
+  <img src="assets/icon-180.png" width="72" height="72" alt="DSH Chat Export 图标">
+</p>
 
-[English](README.md) | 简体中文
+<h1 align="center">DSH Chat Export</h1>
+
+<p align="center"><a href="README.md">English</a> | 简体中文</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=flat-square" alt="DSH 0.2.2-rc.5"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D24.9-brightgreen?style=flat-square" alt="Node >= 24.9"></a>
+</p>
 
 把当前会话或任意历史会话导出为 **Markdown / HTML / PDF**，全程在本地浏览器完成，不上传任何内容。
+
+## 截图
+
+<img src="assets/screenshot-1.png" width="720" alt="DSH 会话标题栏中的导出图标">
+
+*导出入口位于标题栏右侧的图标区。*
+
+<img src="assets/screenshot-2.png" width="720" alt="导出对话框：对话、格式与内容选项">
+
+*可选择对话、格式、内容选项与要导出的回合。*
+
+<img src="assets/screenshot-3.png" width="720" alt="导出的 PDF：封面与页码">
+
+*PDF 输出带封面、页眉与页码。*
 
 ## 功能
 

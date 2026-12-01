@@ -1,8 +1,32 @@
-# DSH Chat Export
+<p align="center">
+  <img src="assets/icon-180.png" width="72" height="72" alt="DSH Chat Export icon">
+</p>
 
-English | [简体中文](README.zh.md)
+<h1 align="center">DSH Chat Export</h1>
+
+<p align="center">English | <a href="README.zh.md">简体中文</a></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=flat-square" alt="DSH 0.2.2-rc.5"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D24.9-brightgreen?style=flat-square" alt="Node >= 24.9"></a>
+</p>
 
 Export the current conversation — or any historical session — to **Markdown / HTML / PDF**. Everything runs locally in your browser; nothing is uploaded.
+
+## Screenshots
+
+<img src="assets/screenshot-1.png" width="720" alt="Export icon in the DSH session header">
+
+*The export action sits with the other session-header utilities.*
+
+<img src="assets/screenshot-2.png" width="720" alt="Export dialog with conversation, format and content options">
+
+*Pick any conversation, format, content options and turns.*
+
+<img src="assets/screenshot-3.png" width="720" alt="Exported PDF with cover page and page numbers">
+
+*PDF output with a cover page, running header and page numbers.*
 
 ## Features
 
