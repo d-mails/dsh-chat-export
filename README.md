@@ -55,7 +55,7 @@ Requires DeepSeek Harness Web (desktop app or `dsh web`) and Node.js ≥ 24.9 (t
 From GitHub:
 
 ```bash
-dsh plugin --profile web add d-mails/dsh-chat-export
+dsh plugin --profile web add github:d-mails/dsh-chat-export
 ```
 
 From a local checkout:

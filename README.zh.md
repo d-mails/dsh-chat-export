@@ -55,7 +55,7 @@
 从 GitHub 安装：
 
 ```bash
-dsh plugin --profile web add d-mails/dsh-chat-export
+dsh plugin --profile web add github:d-mails/dsh-chat-export
 ```
 
 本地目录安装：
