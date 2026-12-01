@@ -16,9 +16,9 @@
 
 ## 截图
 
-<img src="assets/screenshot-1.png" width="720" alt="DSH 会话标题栏中的导出图标">
+<img src="assets/screenshot-1.png" width="480" alt="DSH 会话标题栏中的导出图标（箭头所指）">
 
-*导出入口位于标题栏右侧的图标区。*
+*标题栏右侧的导出图标（箭头所指）。*
 
 <img src="assets/screenshot-2.png" width="720" alt="导出对话框：对话、格式与内容选项">
 
@@ -27,6 +27,10 @@
 <img src="assets/screenshot-3.png" width="720" alt="导出的 PDF：封面与页码">
 
 *PDF 输出带封面、页眉与页码。*
+
+<img src="assets/screenshot-4.png" width="720" alt="导出的 HTML 页面">
+
+*HTML 输出保持相同的样式，为独立自包含页面。*
 
 ## 功能
 

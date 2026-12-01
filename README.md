@@ -16,9 +16,9 @@ Export the current conversation — or any historical session — to **Markdown 
 
 ## Screenshots
 
-<img src="assets/screenshot-1.png" width="720" alt="Export icon in the DSH session header">
+<img src="assets/screenshot-1.png" width="480" alt="Export icon in the DSH session header, highlighted by an arrow">
 
-*The export action sits with the other session-header utilities.*
+*The export icon in the session header (highlighted).*
 
 <img src="assets/screenshot-2.png" width="720" alt="Export dialog with conversation, format and content options">
 
@@ -27,6 +27,10 @@ Export the current conversation — or any historical session — to **Markdown 
 <img src="assets/screenshot-3.png" width="720" alt="Exported PDF with cover page and page numbers">
 
 *PDF output with a cover page, running header and page numbers.*
+
+<img src="assets/screenshot-4.png" width="720" alt="Exported HTML page">
+
+*HTML output keeps the same styling as a self-contained page.*
 
 ## Features
 
