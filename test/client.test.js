@@ -130,6 +130,16 @@ test('print fallback wraps the expanded PDF fragment', () => {
   assert.ok(html.includes('.dsh-export{color:red}'));
 });
 
+test('adjustCutForImages moves the cut out of an image', () => {
+  const { adjustCutForImages } = plugin.__test;
+  // Image starts low on the page: push it to the next page.
+  assert.equal(adjustCutForImages(900, 0, [{ top: 700, bottom: 1000 }]), 698);
+  // Image starts near the top and fits: keep it whole by cutting after it.
+  assert.equal(adjustCutForImages(300, 0, [{ top: 20, bottom: 500 }]), 502);
+  // No image at the cut: unchanged.
+  assert.equal(adjustCutForImages(600, 0, [{ top: 100, bottom: 300 }]), 600);
+});
+
 test('analyzePage does not treat a sparse glyph row as blank', () => {
   const { analyzePage } = plugin.__test;
   const width = 40;

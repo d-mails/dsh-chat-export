@@ -361,7 +361,60 @@ ${fragment?.bodyHtml ?? ''}
     function cssForRaster(style) {
       return String(style).replace(/body\.dsh-export/gu, '.dsh-export')
         + '\n.dsh-export{width:' + A4W + 'px;background:#ffffff}'
+        + '\n.dsh-export img{max-width:100%;max-height:' + Math.round(PAGE_BODY_H - 24) + 'px;width:auto;height:auto}'
         + '\n.dsh-md pre.dsh-code code{white-space:pre-wrap;overflow-wrap:anywhere}';
+    }
+
+    async function measureImageRanges(fragment) {
+      if (typeof document === 'undefined') return [];
+      const host = document.createElement('div');
+      host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + A4W + 'px;visibility:hidden;';
+      const style = document.createElement('style');
+      style.textContent = cssForRaster(fragment.style);
+      host.appendChild(style);
+      const content = document.createElement('div');
+      content.className = 'dsh-export';
+      content.innerHTML = xhtmlBody(fragment.bodyHtml);
+      host.appendChild(content);
+      document.body.appendChild(host);
+      try {
+        const images = Array.from(content.querySelectorAll('img'));
+        await Promise.all(images.map((image) => new Promise((resolve) => {
+          if (image.complete === true) {
+            resolve();
+            return;
+          }
+          image.addEventListener('load', resolve, { once: true });
+          image.addEventListener('error', resolve, { once: true });
+        })));
+        const base = content.getBoundingClientRect().top;
+        return images.map((image) => {
+          const rect = image.getBoundingClientRect();
+          return { top: rect.top - base, bottom: rect.bottom - base };
+        }).filter((range) => range.bottom - range.top > 0);
+      } finally {
+        host.remove();
+      }
+    }
+
+    /**
+     * Move a page cut out of an image. Images that start low on the page are
+     * pushed to the next page; an image that starts near the top and fits is
+     * kept whole by cutting after it.
+     */
+    function adjustCutForImages(cutCss, start, ranges, pageHeight = PAGE_BODY_H) {
+      let next = cutCss;
+      const absolute = start + cutCss;
+      for (const range of ranges) {
+        if (absolute > range.top + 4 && absolute < range.bottom - 4) {
+          const beforeImage = range.top - start - 2;
+          const afterImage = range.bottom - start + 2;
+          if (beforeImage > 40) next = Math.min(next, beforeImage);
+          else if (afterImage <= pageHeight) next = Math.max(next, afterImage);
+          break;
+        }
+      }
+      return Math.min(pageHeight, Math.max(1, next));
     }
 
     function xhtmlBody(html) {
@@ -631,6 +684,7 @@ ${fragment?.bodyHtml ?? ''}
       }
       const css = cssForRaster(fragment.style);
       const bodyHtml = fragment.bodyHtml;
+      const imageRanges = await measureImageRanges(fragment);
       const renderHeight = PAGE_BODY_H + PAGE_SLACK;
       const chunkHeight = PDF_CHUNK_PAGES * PAGE_BODY_H + PAGE_SLACK;
       const slices = [];
@@ -662,6 +716,7 @@ ${fragment?.bodyHtml ?? ''}
             cutCss = PAGE_BODY_H; // extremely dense block without a gap; last resort
           }
           if (cutCss < 8) cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
+          cutCss = adjustCutForImages(cutCss, start, imageRanges);
           const cutPx = Math.max(1, Math.min(windowCanvas.height, Math.round(cutCss * SCALE)));
           if (slices.length >= MAX_PDF_PAGES) {
             throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
@@ -1187,7 +1242,7 @@ ${fragment?.bodyHtml ?? ''}
 
     return {
       inject: ['slots', 'locale'],
-      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, i18nDict: I18N_DICT, translate: t, currentLang },
+      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, i18nDict: I18N_DICT, translate: t, currentLang },
       apply(ctx) {
         if (typeof ctx.effect === 'function') ctx.effect(ensureStyle, 'chat-export: styles');
         else ensureStyle();
