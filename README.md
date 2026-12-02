@@ -52,7 +52,13 @@ Export the current conversation — or any historical session — to **Markdown 
 
 Requires DeepSeek Harness Web (desktop app or `dsh web`) and Node.js ≥ 24.9 (the Node floor of DSH 0.2.2).
 
-From GitHub:
+From npm:
+
+```bash
+dsh plugin --profile web add dsh-chat-export-kit
+```
+
+From GitHub (source install):
 
 ```bash
 dsh plugin --profile web add github:d-mails/dsh-chat-export

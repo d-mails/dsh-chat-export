@@ -3,4 +3,4 @@
 # Session-header export action from the same package manifest.
 - insert:
     - id: chat-export
-      name: dsh-chat-export
+      name: dsh-chat-export-kit

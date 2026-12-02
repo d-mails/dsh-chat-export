@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 — 2026-12-02
+
+### Changed
+
+- The npm package is now `dsh-chat-export-kit`; the name `dsh-chat-export` is owned by an unrelated project on npm. The repository, plugin id and module identifiers are unchanged.
+- Published to npm and installable with `dsh plugin --profile web add dsh-chat-export-kit`.
+- The release workflow publishes the npm package (with provenance) and still attaches the packed tarball to a GitHub Release.
+
 ## 1.9.0 — 2026-11-29
 
 ### Added

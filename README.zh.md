@@ -52,7 +52,13 @@
 
 前置：DeepSeek Harness Web（桌面版或 `dsh web`），Node.js ≥ 24.9（DSH 0.2.2 的 Node 下限）。
 
-从 GitHub 安装：
+从 npm 安装：
+
+```bash
+dsh plugin --profile web add dsh-chat-export-kit
+```
+
+从 GitHub 源码安装：
 
 ```bash
 dsh plugin --profile web add github:d-mails/dsh-chat-export
