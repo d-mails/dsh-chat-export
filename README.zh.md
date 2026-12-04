@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon-180.png" width="72" height="72" alt="DSH Chat Export 图标">
+  <img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/icon-180.png" width="72" height="72" alt="DSH Chat Export 图标">
 </p>
 
 <h1 align="center">DSH Chat Export</h1>
@@ -17,19 +17,19 @@
 
 ## 截图
 
-<img src="assets/screenshot-1.png" width="480" alt="DSH 会话标题栏中的导出图标（箭头所指）">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-1.png" width="480" alt="DSH 会话标题栏中的导出图标（箭头所指）">
 
 *标题栏右侧的导出图标（箭头所指）。*
 
-<img src="assets/screenshot-2.png" width="720" alt="导出对话框：对话、格式与内容选项">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-2.png" width="720" alt="导出对话框：对话、格式与内容选项">
 
 *可选择对话、格式、内容选项与要导出的回合。*
 
-<img src="assets/screenshot-3.png" width="720" alt="导出的 PDF：封面与页码">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-3.png" width="720" alt="导出的 PDF：封面与页码">
 
 *PDF 输出带封面、页眉与页码。*
 
-<img src="assets/screenshot-4.png" width="720" alt="导出的 HTML 页面">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-4.png" width="720" alt="导出的 HTML 页面">
 
 *HTML 输出保持相同的样式，为独立自包含页面。*
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon-180.png" width="72" height="72" alt="DSH Chat Export icon">
+  <img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/icon-180.png" width="72" height="72" alt="DSH Chat Export icon">
 </p>
 
 <h1 align="center">DSH Chat Export</h1>
@@ -17,19 +17,19 @@ Export the current conversation — or any historical session — to **Markdown 
 
 ## Screenshots
 
-<img src="assets/screenshot-1.png" width="480" alt="Export icon in the DSH session header, highlighted by an arrow">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-1.png" width="480" alt="Export icon in the DSH session header, highlighted by an arrow">
 
 *The export icon in the session header (highlighted).*
 
-<img src="assets/screenshot-2.png" width="720" alt="Export dialog with conversation, format and content options">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-2.png" width="720" alt="Export dialog with conversation, format and content options">
 
 *Pick any conversation, format, content options and turns.*
 
-<img src="assets/screenshot-3.png" width="720" alt="Exported PDF with cover page and page numbers">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-3.png" width="720" alt="Exported PDF with cover page and page numbers">
 
 *PDF output with a cover page, running header and page numbers.*
 
-<img src="assets/screenshot-4.png" width="720" alt="Exported HTML page">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-4.png" width="720" alt="Exported HTML page">
 
 *HTML output keeps the same styling as a self-contained page.*
 
