@@ -7,6 +7,7 @@
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/dsh-chat-export-kit"><img src="https://img.shields.io/npm/v/dsh-chat-export-kit?style=flat-square" alt="npm 版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=flat-square" alt="DSH 0.2.2-rc.5"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D24.9-brightgreen?style=flat-square" alt="Node >= 24.9"></a>
