@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 — 2026-12-05
+
+### Fixed
+
+- The client bundle now registers itself under the package name `dsh-chat-export-kit`. DSH matches client modules by package name, so 2.0.0 installed from the marketplace loaded the host half but never mounted the session-header action.
+
 ## 2.0.0 — 2026-12-04
 
 ### Changed

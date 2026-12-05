@@ -11,7 +11,7 @@
  * renders with system fonts and no server-side tool is required.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-chat-export',
+  id: 'dsh-chat-export-kit',
   factory(require) {
     const React = require('react');
     const { jsx, jsxs } = require('react/jsx-runtime');

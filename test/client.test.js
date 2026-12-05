@@ -25,7 +25,7 @@ const plugin = captured.factory((id) => {
 });
 
 test('client module registers the header utilities slot', () => {
-  assert.equal(captured.id, 'dsh-chat-export');
+  assert.equal(captured.id, 'dsh-chat-export-kit');
   assert.deepEqual(plugin.inject, ['slots', 'locale']);
   const registered = [];
   const ctx = {
