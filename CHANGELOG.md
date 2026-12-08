@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0 — 2026-12-08
+
+### Changed
+
+- PDF generation encodes each page slice to JPEG as it is cut and decodes one page at a time, instead of keeping every full-resolution page canvas in memory; long exports no longer risk tab OOM.
+- PDF generation reports a percentage in the status line.
+- Extraction no longer decodes or retains reasoning and tool payloads when those options are off.
+- Print-view fallback now waits for the iframe to load and reports failure honestly instead of claiming the print dialog opened.
+- Server-side request errors are localized in the Chinese UI.
+- Remaining a11y work: modal background is inert/aria-hidden, the dialog is labelled by its heading, the cancel button shows a cancelling state, and the dialog no longer overflows the viewport.
+- CI runs on Node 24 only (matching `engines`), release checks the coverage gate.
+- Release workflow creates a draft GitHub Release first, publishes npm, then publishes the release, so a failed publish cannot leave a release without a package.
+- README gained a compatibility matrix, FAQ and clarified the local-only/network wording.
+
 ## 2.0.1 — 2026-12-05
 
 ### Fixed

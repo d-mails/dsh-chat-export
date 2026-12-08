@@ -82,12 +82,16 @@ Restart `dsh web` (or reopen DSH) after installing; the export icon appears at t
 
 ## Compatibility
 
-- Developed and verified against `@deepseek-ai/dsh@0.2.2-rc.5` (Web) APIs.
-- DSH evolves quickly and plugin APIs may change. If the plugin breaks after a DSH upgrade, check the current `sessionQuery` / `webServer` contracts.
+| DSH | Platform | Status |
+| --- | --- | --- |
+| 0.2.2-rc.5 | Web (desktop app / `dsh web`) | tested |
+| older 0.2.x | Web | not verified; `sessionQuery` / `webServer` shapes may differ |
+
+Requires Node.js ≥ 24.9 (the Node floor of DSH 0.2.2). DSH evolves quickly and plugin APIs may change. If the plugin breaks after a DSH upgrade, check the current `sessionQuery` / `webServer` contracts.
 
 ## Notes and limitations
 
-- PDF export rasterizes the exported HTML into a multi-page PDF of **full-page images**. Page breaks are chosen inside whitespace bands of the real rendering; extremely dense blocks without a usable band may still be cut. Because pages are images, PDF text is **not selectable/searchable** and files are larger; generation time grows with conversation length (long chats can be dozens of pages). A Cancel button aborts the request and the rasterization, but there is no progress bar.
+- PDF export rasterizes the exported HTML into a multi-page PDF of **full-page images**. Page breaks are chosen inside whitespace bands of the real rendering; extremely dense blocks without a usable band may still be cut. Because pages are images, PDF text is **not selectable/searchable** and files are larger; generation time grows with conversation length (long chats can be dozens of pages). A Cancel button aborts the request and the rasterization, and the status line shows a percentage.
 - If the environment cannot generate the PDF directly (or the conversation is too long), it opens a print view so you can “Save as PDF”; if the print view itself cannot open, it downloads HTML instead.
 - Only human messages and each turn’s final assistant reply are exported by default; intermediate assistant steps are available through the “Include intermediate assistant messages” option.
 - Image attachments are embedded as data URIs, limited to PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export; other files and oversized images are represented as readable labels (name, dimensions, size).
@@ -98,7 +102,15 @@ Restart `dsh web` (or reopen DSH) after installing; the export icon appears at t
 
 ## Privacy
 
-Export is fully local: the plugin makes no outbound network calls, writes no remote storage, and has no telemetry. Conversation content moves only between the local host process and the local browser that requested it, over same-origin routes.
+Export is fully local: the plugin makes no outbound internet requests, writes no remote storage, and has no telemetry. Conversation content moves only between the local host process and the local browser that requested it, over same-origin routes.
+
+## FAQ
+
+- **The export button disappeared after upgrading.** 2.0.0 registered its client bundle under the old module id; install 2.0.1 or newer.
+- **Why does the marketplace show a “network” capability?** The plugin calls only its own same-origin host routes on the local machine; it makes no outbound internet requests and has no telemetry.
+- **Why are the marketplace version and download count stale?** The catalog rebuilds daily, and npm download totals appear 24–72 hours after the first downloads.
+- **Can I search text in the PDF?** No — PDF pages are rendered images. Use HTML or Markdown when text search matters.
+- **Why is an attachment missing?** Only PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export are embedded; other files are shown as readable labels.
 
 ## Development
 
