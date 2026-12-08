@@ -104,6 +104,8 @@ function attachmentLabel(block, kind) {
 function analyzeContent(content, stats, sink, analysis = {}) {
   if (!Array.isArray(content)) return '';
   const metadataOnly = analysis.metadataOnly === true;
+  const includeReasoning = analysis.includeReasoning === true;
+  const includeTools = analysis.includeTools === true;
   const maxTextChars = Number.isSafeInteger(analysis.maxTextChars) ? Math.max(1, analysis.maxTextChars) : null;
   const parts = [];
   for (const block of content) {
@@ -118,14 +120,15 @@ function analyzeContent(content, stats, sink, analysis = {}) {
     } else if (block.type === 'reasoning') {
       stats.reasoningBlocks++;
       if (typeof block.text === 'string' && block.text.trim() !== '') {
-        if (metadataOnly) sink.hasReasoning = true;
-        else (sink.reasoning ??= []).push(block.text);
+        sink.hasReasoning = true;
+        if (!metadataOnly && includeReasoning) (sink.reasoning ??= []).push(block.text);
       }
     } else if (block.type === 'tool-call') {
       stats.toolCallBlocks++;
       if (isRecord(sink) && typeof block.name === 'string') {
-        if (metadataOnly) sink.hasTools = true;
-        else {
+        sink.toolCallCount = (sink.toolCallCount ?? 0) + 1;
+        sink.hasTools = true;
+        if (!metadataOnly && includeTools) {
           (sink.toolCalls ??= []).push({
             id: typeof block.id === 'string' ? block.id : '',
             name: block.name,
@@ -185,7 +188,7 @@ export function extractConversation(events, options = {}) {
   const metadataOnly = options.metadataOnly === true;
   const maxTextChars = Number.isSafeInteger(options.maxTextChars) ? Math.max(1, options.maxTextChars) : null;
   const collected = [];
-  const analysis = { metadataOnly, maxTextChars, embedImages: options.embedImages === true, collected };
+  const analysis = { metadataOnly, maxTextChars, embedImages: options.embedImages === true, collected, includeReasoning, includeTools };
 
   const stats = createStats();
   const turns = [];
@@ -269,14 +272,14 @@ export function extractConversation(events, options = {}) {
         }
       } else if (type === 'assistant/message') {
         stats.assistantMessages++;
-        const sink = { reasoning: [], toolCalls: [], hasReasoning: false, hasTools: false };
+        const sink = { reasoning: [], toolCalls: [], toolCallCount: 0, hasReasoning: false, hasTools: false };
         const text = analyzeContent(event.data?.message?.content, stats, sink, analysis);
-        if (sink.toolCalls.length > 0) {
-          stats.toolCalls += sink.toolCalls.length;
-          if (!metadataOnly) current.toolCalls.push(...sink.toolCalls);
+        if (sink.toolCallCount > 0) {
+          stats.toolCalls += sink.toolCallCount;
+          if (!metadataOnly && includeTools) current.toolCalls.push(...sink.toolCalls);
         }
         if (sink.hasReasoning || sink.reasoning.length > 0) current.hasReasoning = true;
-        if (sink.hasTools || sink.toolCalls.length > 0) current.hasTools = true;
+        if (sink.hasTools || sink.toolCallCount > 0) current.hasTools = true;
         current.assistants.push({
           seq: event.seq,
           time: typeof event.time === 'number' ? event.time : null,
@@ -284,8 +287,8 @@ export function extractConversation(events, options = {}) {
           reasoning: sink.reasoning.join('\n\n'),
         });
         if (text.trim() !== '') {
-          current.answerCandidate = { text, toolCalls: sink.toolCalls.length };
-        } else if (sink.toolCalls.length > 0) {
+          current.answerCandidate = { text, toolCalls: sink.toolCallCount };
+        } else if (sink.toolCallCount > 0) {
           // A tool-only step after the previous text means that text was not a
           // final reply; the turn is still in progress or ended without one.
           current.answerCandidate = null;
@@ -294,6 +297,7 @@ export function extractConversation(events, options = {}) {
         stats.toolResults++;
         current.answerCandidate = null;
         current.hasTools = true;
+        if (!includeTools) continue;
         const message = event.data?.message;
         const callId = typeof message?.toolCallId === 'string' ? message.toolCallId : '';
         let resultText = '';

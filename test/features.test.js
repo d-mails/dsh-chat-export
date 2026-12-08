@@ -104,6 +104,38 @@ test('collectAttachmentImages tolerates unreadable attachments', async () => {
   assert.equal(images.size, 0);
 });
 
+test('extractConversation drops tool payloads when includeTools is off', () => {
+  const events = [
+    { type: 'turn/start', seq: 1, time: 0, data: { turn: 1 } },
+    surface('user/message', { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'q' }] }, { seq: 2 }),
+    surface('assistant/message', {
+      turn: 1,
+      step: 2,
+      message: { role: 'assistant', source: { kind: 'model' }, content: [
+        { type: 'reasoning', text: 'thinking hard' },
+        { type: 'tool-call', id: 'c1', name: 'bash', arguments: '{"cmd":"ls"}' },
+      ] },
+    }, { seq: 3 }),
+    surface('tool/result', { message: { role: 'tool', toolCallId: 'c1', content: [{ type: 'text', text: 'file.txt' }] } }, { seq: 4 }),
+    surface('assistant/message', {
+      turn: 1,
+      step: 5,
+      message: { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'final' }] },
+    }, { seq: 5 }),
+    { type: 'turn/end', seq: 6, time: 0, data: { turn: 1, reason: { kind: 'completed' } } },
+  ];
+  const off = extractConversation(events, { includeReasoning: false, includeTools: false }).entries[0];
+  assert.equal(off.reasoning, null);
+  assert.deepEqual(off.tools, []);
+  assert.equal(off.hasTools, true);
+  assert.equal(off.hasReasoning, true);
+  const on = extractConversation(events, { includeReasoning: true, includeTools: true }).entries[0];
+  assert.ok(on.reasoning.includes('thinking hard'));
+  assert.equal(on.tools.length, 1);
+  assert.equal(on.tools[0].name, 'bash');
+  assert.equal(on.tools[0].result, 'file.txt');
+});
+
 test('redactText masks tokens, passwords, paths, contacts and IPs', () => {
   const source = [
     'token sk-abcdefghijklmnopqrstuvwx and ghp_abcdefghijklmnopqrstuvwx',
