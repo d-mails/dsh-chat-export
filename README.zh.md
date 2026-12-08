@@ -109,6 +109,7 @@ dsh plugin --profile web add ./dsh-chat-export
 - **升级后导出按钮消失了？** 2.0.0 的客户端 bundle 注册在旧的模块 id 下；请安装 2.0.1 或更高版本。
 - **市场为什么显示 “network” 能力标签？** 插件只调用本机同源的 Host 路由，不向互联网发请求、无遥测。
 - **市场的版本号/下载量为什么不更新？** 目录每天重建一次；npm 下载量在首次下载后 24–72 小时才出现。
+- **想提前用新版本？** 发版会先发到 npm 的 `next` 标签：`dsh plugin --profile <name> add dsh-chat-export-kit@next`；验证后再提升为 `latest`。
 - **PDF 文字能搜索吗？** 不能，PDF 页面是图片；需要文字搜索时请用 HTML 或 Markdown。
 - **附件为什么缺失？** 只内嵌 PNG/JPEG/WebP/GIF，单张 ≤5MB、单次 ≤30MB；其他文件显示为可读标签。
 

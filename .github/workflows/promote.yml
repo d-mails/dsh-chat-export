@@ -1,0 +1,42 @@
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v2.1.0'
+        required: true
+      version:
+        description: 'Package version to promote to latest, e.g. 2.1.0'
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Verify tag and version
+        env:
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          node -e "const v = process.env.VERSION; if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$/.test(v)) { console.error('invalid version: ' + v); process.exit(1); }"
+          test "$TAG" = "v$VERSION"
+      - name: Promote npm dist-tag
+        run: npm dist-tag add "dsh-chat-export-kit@$VERSION" latest
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release edit "$TAG" --draft=false --latest

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Release tags now publish to the npm `next` dist-tag and create a draft GitHub Release; a tested release is promoted to `latest` with the `promote` workflow (optionally gated by the `release` GitHub Environment).
+
 ## 2.1.0 — 2026-12-08
 
 ### Changed

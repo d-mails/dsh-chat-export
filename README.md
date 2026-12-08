@@ -109,6 +109,7 @@ Export is fully local: the plugin makes no outbound internet requests, writes no
 - **The export button disappeared after upgrading.** 2.0.0 registered its client bundle under the old module id; install 2.0.1 or newer.
 - **Why does the marketplace show a “network” capability?** The plugin calls only its own same-origin host routes on the local machine; it makes no outbound internet requests and has no telemetry.
 - **Why are the marketplace version and download count stale?** The catalog rebuilds daily, and npm download totals appear 24–72 hours after the first downloads.
+- **How can I try a new release early?** Release tags publish to npm’s `next` tag first: `dsh plugin --profile <name> add dsh-chat-export-kit@next`. Stable releases are promoted to `latest` after verification.
 - **Can I search text in the PDF?** No — PDF pages are rendered images. Use HTML or Markdown when text search matters.
 - **Why is an attachment missing?** Only PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export are embedded; other files are shown as readable labels.
 
