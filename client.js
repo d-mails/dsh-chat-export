@@ -435,7 +435,13 @@ ${fragment?.bodyHtml ?? ''}
         const base = content.getBoundingClientRect().top;
         return images.map((image) => {
           const rect = image.getBoundingClientRect();
-          return { top: rect.top - base, bottom: rect.bottom - base };
+          let height = rect.height;
+          if (height <= 0 && image.naturalWidth > 0 && image.naturalHeight > 0) {
+            const width = rect.width > 0 ? rect.width : A4W - 40;
+            height = image.naturalHeight * (width / image.naturalWidth);
+          }
+          const top = rect.top - base;
+          return { top: top - 2, bottom: top + height + 2 };
         }).filter((range) => range.bottom - range.top > 0);
       } finally {
         host.remove();
@@ -704,26 +710,28 @@ ${fragment?.bodyHtml ?? ''}
         const base = y * width * 4;
         let min = 765;
         let max = 0;
-        let dark = 0;
+        let darkInterior = 0;
         for (let x = 0; x < width; x += step) {
           const i = base + x * 4;
           const lum = data[i] + data[i + 1] + data[i + 2];
           if (lum < min) min = lum;
           if (lum > max) max = lum;
-          if (lum < 720) dark++;
+          // Ignore the outermost pixels: card borders run through every row,
+          // including the whitespace gaps between text lines.
+          if (lum < 720 && x > 2 && x < width - 3) darkInterior++;
         }
-        const blank = (max - min <= 12) || dark === 0;
+        const blank = (max - min <= 12) || darkInterior === 0;
         if (!blank) contentBottom = y;
         if (y >= minCutPx && y <= maxCutPx) {
           if (blank) {
             if (runStart < 0) runStart = y;
           } else if (runStart >= 0) {
-            if (y - runStart >= 6) bestCut = (runStart + y - 1) / 2;
+            if (y - runStart >= 2) bestCut = (runStart + y - 1) / 2;
             runStart = -1;
           }
         }
       }
-      if (runStart >= 0 && maxCutPx - runStart + 1 >= 6) bestCut = (runStart + maxCutPx) / 2;
+      if (runStart >= 0 && maxCutPx - runStart + 1 >= 2) bestCut = (runStart + maxCutPx) / 2;
       if (contentBottom < 0) return { blank: true, contentBottomCss: 0, cutCss: null };
       return {
         blank: false,

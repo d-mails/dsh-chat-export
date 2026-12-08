@@ -156,6 +156,32 @@ test('analyzePage does not treat a sparse glyph row as blank', () => {
   assert.ok(info.contentBottomCss > 0);
 });
 
+test('analyzePage treats a row with only card borders as blank', () => {
+  const { analyzePage } = plugin.__test;
+  const width = 40;
+  const height = 3000;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const isTextRow = (y) => (y % 60) < 24;
+  for (let y = 0; y < height; y++) {
+    // Left card border runs through every row, including the whitespace gaps.
+    const border = (y * width) * 4;
+    data[border] = 0; data[border + 1] = 0; data[border + 2] = 0;
+    if (!isTextRow(y)) continue;
+    const base = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      if (x % 4 >= 2) continue;
+      const i = base + x * 4;
+      data[i] = 0; data[i + 1] = 0; data[i + 2] = 0;
+    }
+  }
+  const canvas = { width, height, getContext: () => ({ getImageData: () => ({ data }) }) };
+  const info = analyzePage(canvas);
+  assert.equal(info.blank, false);
+  assert.ok(info.cutCss !== null, 'a border-only row must count as cuttable whitespace');
+  const cutRow = Math.round(info.cutCss * 2);
+  assert.equal(isTextRow(cutRow), false, 'cut must land on a blank row');
+});
+
 test('analyzePage picks a cut inside a uniform blank band', () => {
   const { analyzePage } = plugin.__test;
   const width = 40;
