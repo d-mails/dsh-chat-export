@@ -60,9 +60,11 @@ window.__ModuleLoader__.load({
         "emptyTurns": "This conversation has no turns to export.",
         "unknownError": "unknown error",
         "cancel": "Cancel",
+        "cancelling": "Cancelling…",
         "export": "Export",
         "exporting": "Exporting…",
         "generatingPdf": "Generating PDF…",
+        "generatingPdfProgress": "Generating PDF… {percent}%",
         "exported": "Exported {name}",
         "pdfFallbackNote": "Direct PDF generation did not finish; opened a print view — choose “Save as PDF”. ({reason})",
         "pdfFailHtmlNote": "PDF generation failed; downloaded HTML instead. ({reason})",
@@ -110,9 +112,11 @@ window.__ModuleLoader__.load({
         "emptyTurns": "该对话没有可导出的回合。",
         "unknownError": "未知错误",
         "cancel": "取消",
+        "cancelling": "正在取消…",
         "export": "导出",
         "exporting": "正在导出…",
         "generatingPdf": "正在生成 PDF…",
+        "generatingPdfProgress": "正在生成 PDF… {percent}%",
         "exported": "已导出 {name}",
         "pdfFallbackNote": "PDF 直接生成未成功，已打开打印视图，请在打印窗口选择“另存为 PDF”。（{reason}）",
         "pdfFailHtmlNote": "PDF 生成失败，已改为下载 HTML。（{reason}）",
@@ -176,7 +180,7 @@ window.__ModuleLoader__.load({
       '.dshChatExportButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}',
       '.dshChatExportButton svg{display:block}',
       '.dshChatExportOverlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.42)}',
-      '.dshChatExportDialog{box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(820px,calc(100vh - 40px));overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);box-shadow:0 18px 48px rgba(0,0,0,.28)}',
+      '.dshChatExportDialog{box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(820px,calc(100vh - 48px));overflow:hidden;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);box-shadow:0 18px 48px rgba(0,0,0,.28)}',
       '.dshChatExportHead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--dsw-alias-border-l2)}',
       '.dshChatExportHead h2{margin:0;font-size:16px;line-height:24px}',
       '.dshChatExportClose{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:20px;line-height:20px;padding:4px 8px;cursor:pointer;border-radius:8px}',
@@ -231,6 +235,36 @@ window.__ModuleLoader__.load({
       return origin !== undefined && origin !== 'null' ? origin : 'http://dsh.internal';
     }
 
+    const SERVER_ERROR_ZH = {
+      'method not allowed': '方法不允许',
+      'unauthorized': '未授权',
+      'forbidden': '禁止访问',
+      'content type must be application/json': '请求类型必须是 application/json',
+      'request is too large': '请求体过大',
+      'request must be valid JSON': '请求体不是合法 JSON',
+      'request must be a JSON object': '请求体必须是 JSON 对象',
+      'request timed out': '请求超时',
+      'request requires a non-empty sessionId': '缺少有效的会话 ID',
+      'session not found': '会话不存在或不可见',
+      'turn selection must be a JSON object': '回合选择格式错误',
+      'turn selection contains an invalid bitset': '回合选择位图无效',
+      'turn selection must contain exactly one of include or exclude': '回合选择参数不完整',
+      'conversation turns changed; reload the selector': '对话回合已变化，请重新加载回合列表',
+      'turn selection': '回合选择参数错误',
+      'select at least one conversation turn': '请至少选择一个回合',
+      'chat export failed': '导出失败',
+    };
+
+    function localizeServerDetail(detail) {
+      if (currentLang() !== 'zh') return detail;
+      const text = String(detail).trim();
+      if (text === '') return '';
+      for (const [key, value] of Object.entries(SERVER_ERROR_ZH)) {
+        if (text === key || text.startsWith(key)) return value;
+      }
+      return text;
+    }
+
     async function postJson(path, body, options = {}) {
       const response = await fetch(new URL(path, hostBase()), {
         method: 'POST',
@@ -239,7 +273,7 @@ window.__ModuleLoader__.load({
         signal: options.signal,
       });
       if (!response.ok) {
-        const detail = await response.text().catch(() => '');
+        const detail = localizeServerDetail(await response.text().catch(() => ''));
         throw new Error(t('requestFailed', { status: response.status, detail: detail === '' ? '' : ' ' + detail }));
       }
       return response.json();
@@ -280,28 +314,39 @@ ${fragment?.bodyHtml ?? ''}
     // Last-resort PDF path: show the exported HTML in a hidden iframe and open
     // the browser print dialog, where the user can choose "Save as PDF".
     function printHtmlDocument(html) {
-      try {
-        const frame = document.createElement('iframe');
-        frame.setAttribute('aria-hidden', 'true');
-        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;';
-        frame.srcdoc = html;
-        let started = false;
-        frame.onload = () => {
-          if (started) return;
-          started = true;
-          try {
-            frame.contentWindow.focus();
-            frame.contentWindow.print();
-          } catch {
-            // ignore
-          }
-          setTimeout(() => frame.remove(), 60000);
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (value) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
         };
-        document.body.appendChild(frame);
-        return true;
-      } catch {
-        return false;
-      }
+        try {
+          const frame = document.createElement('iframe');
+          frame.setAttribute('aria-hidden', 'true');
+          frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;';
+          frame.srcdoc = html;
+          const timer = setTimeout(() => finish(false), 10000);
+          frame.onload = () => {
+            clearTimeout(timer);
+            try {
+              frame.contentWindow.focus();
+              frame.contentWindow.print();
+              finish(true);
+            } catch {
+              finish(false);
+            }
+            setTimeout(() => frame.remove(), 60000);
+          };
+          frame.onerror = () => {
+            clearTimeout(timer);
+            finish(false);
+          };
+          document.body.appendChild(frame);
+        } catch {
+          finish(false);
+        }
+      });
     }
 
     function compactSelection(selected, turnCount) {
@@ -588,7 +633,24 @@ ${fragment?.bodyHtml ?? ''}
       return canvas;
     }
 
-    function composePage(slice, header, pageNumber, pageTotal) {
+    async function decodeJpeg(bytes) {
+      const blob = new Blob([bytes], { type: 'image/jpeg' });
+      if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
+      const url = URL.createObjectURL(blob);
+      try {
+        const image = new Image();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error(t('pdfRenderFailed')));
+          image.src = url;
+        });
+        return image;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function composePage(slice, header, pageNumber, pageTotal) {
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(A4W * SCALE);
       canvas.height = Math.round(A4H * SCALE);
@@ -605,8 +667,10 @@ ${fragment?.bodyHtml ?? ''}
       context.moveTo(48, 32);
       context.lineTo(A4W - 48, 32);
       context.stroke();
+      const image = await decodeJpeg(slice.bytes);
       const drawnHeight = slice.height / SCALE;
-      context.drawImage(slice, 0, 0, slice.width, slice.height, 0, PAGE_MARGIN_TOP, A4W, drawnHeight);
+      context.drawImage(image, 0, 0, slice.width, slice.height, 0, PAGE_MARGIN_TOP, A4W, drawnHeight);
+      if (typeof image.close === 'function') image.close();
       context.strokeStyle = '#e5e7eb';
       context.beginPath();
       context.moveTo(48, A4H - PAGE_MARGIN_BOTTOM + 6);
@@ -677,7 +741,7 @@ ${fragment?.bodyHtml ?? ''}
       return canvas;
     }
 
-    async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}) {
+    async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
       const estimatedHeight = measureExportHeight(fragment);
       if (estimatedHeight !== null && estimatedHeight > PAGE_BODY_H * (MAX_PDF_PAGES + 1)) {
         throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
@@ -721,7 +785,15 @@ ${fragment?.bodyHtml ?? ''}
           if (slices.length >= MAX_PDF_PAGES) {
             throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
           }
-          slices.push(copyCanvasWindow(windowCanvas, 0, cutPx));
+          const sliceCanvas = copyCanvasWindow(windowCanvas, 0, cutPx);
+          slices.push({
+            bytes: dataUrlToBytes(sliceCanvas.toDataURL('image/jpeg', 0.92)),
+            width: sliceCanvas.width,
+            height: sliceCanvas.height,
+          });
+          if (typeof onProgress === 'function' && estimatedHeight) {
+            onProgress(Math.min(0.85, start / estimatedHeight));
+          }
           start += cutCss;
           offset += cutCss;
           produced++;
@@ -739,7 +811,11 @@ ${fragment?.bodyHtml ?? ''}
         const context = blank.getContext('2d');
         context.fillStyle = '#ffffff';
         context.fillRect(0, 0, blank.width, blank.height);
-        slices.push(blank);
+        slices.push({
+          bytes: dataUrlToBytes(blank.toDataURL('image/jpeg', 0.92)),
+          width: blank.width,
+          height: blank.height,
+        });
       }
       const title = fragment.title || t('fallbackTitle');
       const jpegPages = [];
@@ -754,13 +830,15 @@ ${fragment?.bodyHtml ?? ''}
       const total = slices.length;
       for (let index = 0; index < slices.length; index++) {
         if (isCancelled()) throw new Error('cancelled');
-        const page = composePage(slices[index], title, index + 1, total);
+        const page = await composePage(slices[index], title, index + 1, total);
         jpegPages.push({
           bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),
           width: page.width,
           height: page.height,
         });
+        if (typeof onProgress === 'function') onProgress(0.85 + (0.15 * (index + 1)) / total);
       }
+      if (typeof onProgress === 'function') onProgress(1);
       return assemblePdf(jpegPages);
     }
 
@@ -800,6 +878,7 @@ ${fragment?.bodyHtml ?? ''}
       const [ignoreQuestions, setIgnoreQuestions] = useState(false);
       const [redact, setRedact] = useState(true);
       const [busy, setBusy] = useState(false);
+      const [cancelling, setCancelling] = useState(false);
       const [error, setError] = useState(null);
       const [note, setNote] = useState(null);
       const dialogRef = useRef(null);
@@ -814,6 +893,18 @@ ${fragment?.bodyHtml ?? ''}
         if (!open) return undefined;
         const previous = document.activeElement;
         const dialog = dialogRef.current;
+        const overlay = dialog?.closest('.dshChatExportOverlay') ?? null;
+        const hiddenSiblings = [];
+        for (const child of Array.from(document.body.children)) {
+          if (child === overlay || child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+          hiddenSiblings.push({
+            element: child,
+            inert: child.getAttribute('inert'),
+            ariaHidden: child.getAttribute('aria-hidden'),
+          });
+          child.setAttribute('inert', '');
+          child.setAttribute('aria-hidden', 'true');
+        }
         const focusables = () => Array.from(dialog?.querySelectorAll(
           'button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
         ) ?? []);
@@ -846,6 +937,12 @@ ${fragment?.bodyHtml ?? ''}
         document.addEventListener('keydown', onKeyDown);
         return () => {
           document.removeEventListener('keydown', onKeyDown);
+          for (const entry of hiddenSiblings) {
+            if (entry.inert === null) entry.element.removeAttribute('inert');
+            else entry.element.setAttribute('inert', entry.inert);
+            if (entry.ariaHidden === null) entry.element.removeAttribute('aria-hidden');
+            else entry.element.setAttribute('aria-hidden', entry.ariaHidden);
+          }
           if (previous instanceof HTMLElement) previous.focus();
         };
       }, [open]);
@@ -931,7 +1028,9 @@ ${fragment?.bodyHtml ?? ''}
           } else {
             setNote(t('generatingPdf'));
             try {
-              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta);
+              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta, (progress) => {
+                setNote(t('generatingPdfProgress', { percent: Math.round(progress * 100) }));
+              });
               saveBlob(blob, stem + '.pdf');
               setNote(t('exported', { name: stem + '.pdf' }));
             } catch (pdfError) {
@@ -941,7 +1040,7 @@ ${fragment?.bodyHtml ?? ''}
               }
               const reason = errorMessage(pdfError);
               const printHtml = value.fragment === undefined ? value.html : printDocumentFromFragment(value.fragment);
-              if (printHtmlDocument(printHtml)) {
+              if (await printHtmlDocument(printHtml)) {
                 setNote(t('pdfFallbackNote', { reason }));
               } else {
                 saveBlob(new Blob([value.html], { type: 'text/html;charset=utf-8' }), stem + '.html');
@@ -958,6 +1057,7 @@ ${fragment?.bodyHtml ?? ''}
           setNote(null);
         } finally {
           buildAbort.current = null;
+          setCancelling(false);
           setBusy(false);
         }
       }
@@ -1063,13 +1163,13 @@ ${fragment?.bodyHtml ?? ''}
                 className: 'dshChatExportDialog',
                 role: 'dialog',
                 'aria-modal': true,
-                'aria-label': t('btnExport'),
+                'aria-labelledby': 'dshChatExportTitle',
                 tabIndex: -1,
                 children: [
                   jsxs('div', {
                     className: 'dshChatExportHead',
                     children: [
-                      jsx('h2', { children: t('dialogTitle') }),
+                      jsx('h2', { id: 'dshChatExportTitle', children: t('dialogTitle') }),
                       jsx('button', {
                         type: 'button',
                         className: 'dshChatExportClose',
@@ -1214,13 +1314,15 @@ ${fragment?.bodyHtml ?? ''}
                       jsx('button', {
                         type: 'button',
                         className: 'dshChatExportSecondary',
+                        disabled: cancelling,
                         onClick: () => {
                           if (busyRef.current) {
                             cancelledRef.current = true;
+                            setCancelling(true);
                             buildAbort.current?.abort?.();
                           } else closeDialog();
                         },
-                        children: t('cancel'),
+                        children: cancelling ? t('cancelling') : t('cancel'),
                       }),
                       jsx('button', {
                         type: 'button',
