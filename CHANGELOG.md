@@ -10,9 +10,10 @@
 
 ### Fixed
 
+- PDF page cuts now use measured text line boxes and image boxes, so text lines and images stay whole across pages; the previous pixel-band heuristic could still cut through headings on dense pages.
 - PDF page cuts no longer split text lines when message cards have vertical borders: border pixels were making whitespace gaps look like content.
 - Image page-break measurement falls back to the intrinsic image size when layout reports a zero height, keeping images whole across pages.
-- PDF export shows a visual progress bar with a percentage while generating.
+- PDF export shows a visual progress bar with a percentage while generating, pinned in the dialog footer so it stays visible above long turn lists.
 
 ## 2.1.0 — 2026-12-08
 

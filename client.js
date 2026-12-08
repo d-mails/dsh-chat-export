@@ -209,11 +209,12 @@ window.__ModuleLoader__.load({
       '.dshChatExportHint{color:var(--dsw-alias-label-secondary);font-size:13px;margin:14px 0}',
       '.dshChatExportError{color:var(--dsw-alias-state-error-primary);font-size:12px;margin:6px 0}',
       '.dshChatExportNote{color:var(--dsw-alias-label-secondary);font-size:12px;margin:6px 0}',
-      '.dshChatExportProgressWrap{display:flex;align-items:center;gap:10px;margin:8px 0 2px}',
+      '.dshChatExportProgressWrap{display:flex;align-items:center;gap:10px;margin:0}',
       '.dshChatExportProgressBar{flex:1;height:8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}',
       '.dshChatExportProgressFill{height:100%;background:#2563eb;border-radius:999px;transition:width .2s ease}',
       '.dshChatExportProgressText{font-size:12px;color:var(--dsw-alias-label-secondary);min-width:34px;text-align:right}',
-      '.dshChatExportFoot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshChatExportFoot{display:flex;flex-direction:column;gap:8px;padding:14px 18px;border-top:1px solid var(--dsw-alias-border-l2)}',
+      '.dshChatExportFootActions{display:flex;align-items:center;justify-content:flex-end;gap:10px}',
       '.dshChatExportPrimary{border:1px solid #2563eb;border-radius:8px;padding:8px 16px;background:#2563eb;color:#ffffff;font:inherit;font-size:13px;cursor:pointer}',
       '.dshChatExportPrimary:disabled{opacity:.55;cursor:not-allowed}',
       '.dshChatExportSecondary{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 16px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer}',
@@ -414,7 +415,7 @@ ${fragment?.bodyHtml ?? ''}
         + '\n.dsh-md pre.dsh-code code{white-space:pre-wrap;overflow-wrap:anywhere}';
     }
 
-    async function measureImageRanges(fragment) {
+    async function measureBreakRects(fragment) {
       if (typeof document === 'undefined') return [];
       const host = document.createElement('div');
       host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + A4W + 'px;visibility:hidden;';
@@ -437,7 +438,8 @@ ${fragment?.bodyHtml ?? ''}
           image.addEventListener('error', resolve, { once: true });
         })));
         const base = content.getBoundingClientRect().top;
-        return images.map((image) => {
+        const rects = [];
+        for (const image of images) {
           const rect = image.getBoundingClientRect();
           let height = rect.height;
           if (height <= 0 && image.naturalWidth > 0 && image.naturalHeight > 0) {
@@ -445,11 +447,61 @@ ${fragment?.bodyHtml ?? ''}
             height = image.naturalHeight * (width / image.naturalWidth);
           }
           const top = rect.top - base;
-          return { top: top - 2, bottom: top + height + 2 };
-        }).filter((range) => range.bottom - range.top > 0);
+          if (height > 0) rects.push({ top: top - 2, bottom: top + height + 2, kind: 'image' });
+        }
+        // Text line boxes: a page cut anywhere inside one of these would split
+        // a line. Range.getClientRects() returns one rect per rendered line.
+        if (typeof document.createTreeWalker === 'function' && typeof document.createRange === 'function') {
+          const walker = document.createTreeWalker(content, 4);
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            const text = node.nodeValue;
+            if (typeof text !== 'string' || text.trim() === '') continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const rect of range.getClientRects()) {
+              if (rect.height <= 0) continue;
+              rects.push({ top: rect.top - base, bottom: rect.bottom - base, kind: 'text' });
+            }
+          }
+        }
+        rects.sort((left, right) => left.top - right.top);
+        const merged = [];
+        for (const rect of rects) {
+          const last = merged[merged.length - 1];
+          if (last !== undefined && rect.top <= last.bottom + 1) {
+            last.bottom = Math.max(last.bottom, rect.bottom);
+          } else {
+            merged.push({ ...rect });
+          }
+        }
+        return merged;
       } finally {
         host.remove();
       }
+    }
+
+    /**
+     * Move a page cut out of a text line or image. Content that starts low on
+     * the page is pushed to the next page; content that starts near the top
+     * and fits is kept whole by cutting after it.
+     */
+    function adjustCutForRects(cutCss, start, ranges, pageHeight = PAGE_BODY_H) {
+      let cut = Math.min(cutCss, pageHeight);
+      for (let guard = 0; guard < 50; guard++) {
+        const absolute = start + cut;
+        const hit = ranges.find((range) => absolute > range.top + 1 && absolute < range.bottom - 1);
+        if (hit === undefined) break;
+        const before = hit.top - start - 2;
+        const after = hit.bottom - start + 2;
+        if (before > 40) {
+          cut = Math.min(cut, before);
+        } else if (after <= pageHeight) {
+          cut = Math.max(cut, after);
+        } else {
+          break;
+        }
+      }
+      return Math.max(1, Math.min(pageHeight, cut));
     }
 
     /**
@@ -760,7 +812,7 @@ ${fragment?.bodyHtml ?? ''}
       }
       const css = cssForRaster(fragment.style);
       const bodyHtml = fragment.bodyHtml;
-      const imageRanges = await measureImageRanges(fragment);
+      const breakRects = await measureBreakRects(fragment);
       const renderHeight = PAGE_BODY_H + PAGE_SLACK;
       const chunkHeight = PDF_CHUNK_PAGES * PAGE_BODY_H + PAGE_SLACK;
       const slices = [];
@@ -792,7 +844,7 @@ ${fragment?.bodyHtml ?? ''}
             cutCss = PAGE_BODY_H; // extremely dense block without a gap; last resort
           }
           if (cutCss < 8) cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
-          cutCss = adjustCutForImages(cutCss, start, imageRanges);
+          cutCss = adjustCutForRects(cutCss, start, breakRects);
           const cutPx = Math.max(1, Math.min(windowCanvas.height, Math.round(cutCss * SCALE)));
           if (slices.length >= MAX_PDF_PAGES) {
             throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
@@ -1323,6 +1375,11 @@ ${fragment?.bodyHtml ?? ''}
                       turnBody,
                       error !== null ? jsx('p', { className: 'dshChatExportError', role: 'alert', children: error }) : null,
                       note !== null ? jsx('p', { className: 'dshChatExportNote', role: 'status', 'aria-live': 'polite', children: note }) : null,
+                    ],
+                  }),
+                  jsxs('div', {
+                    className: 'dshChatExportFoot',
+                    children: [
                       busy && format === 'pdf'
                         ? jsxs('div', {
                           className: 'dshChatExportProgressWrap',
@@ -1339,31 +1396,31 @@ ${fragment?.bodyHtml ?? ''}
                           ],
                         })
                         : null,
-                    ],
-                  }),
-                  jsxs('div', {
-                    className: 'dshChatExportFoot',
-                    children: [
-                      jsx('button', {
-                        type: 'button',
-                        className: 'dshChatExportSecondary',
-                        disabled: cancelling,
-                        onClick: () => {
-                          if (busyRef.current) {
-                            cancelledRef.current = true;
-                            setCancelling(true);
-                            buildAbort.current?.abort?.();
-                          } else closeDialog();
-                        },
-                        children: cancelling ? t('cancelling') : t('cancel'),
-                      }),
-                      jsx('button', {
-                        type: 'button',
-                        className: 'dshChatExportPrimary',
-                        disabled: !canExport,
-                        'aria-busy': busy,
-                        onClick: doExport,
-                        children: busy ? (format === 'pdf' ? t('generatingPdf') : t('exporting')) : t('export'),
+                      jsxs('div', {
+                        className: 'dshChatExportFootActions',
+                        children: [
+                          jsx('button', {
+                            type: 'button',
+                            className: 'dshChatExportSecondary',
+                            disabled: cancelling,
+                            onClick: () => {
+                              if (busyRef.current) {
+                                cancelledRef.current = true;
+                                setCancelling(true);
+                                buildAbort.current?.abort?.();
+                              } else closeDialog();
+                            },
+                            children: cancelling ? t('cancelling') : t('cancel'),
+                          }),
+                          jsx('button', {
+                            type: 'button',
+                            className: 'dshChatExportPrimary',
+                            disabled: !canExport,
+                            'aria-busy': busy,
+                            onClick: doExport,
+                            children: busy ? (format === 'pdf' ? t('generatingPdf') : t('exporting')) : t('export'),
+                          }),
+                        ],
                       }),
                     ],
                   }),
@@ -1377,7 +1434,7 @@ ${fragment?.bodyHtml ?? ''}
 
     return {
       inject: ['slots', 'locale'],
-      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, i18nDict: I18N_DICT, translate: t, currentLang },
+      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, adjustCutForRects, i18nDict: I18N_DICT, translate: t, currentLang },
       apply(ctx) {
         if (typeof ctx.effect === 'function') ctx.effect(ensureStyle, 'chat-export: styles');
         else ensureStyle();

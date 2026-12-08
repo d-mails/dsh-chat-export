@@ -142,6 +142,16 @@ test('adjustCutForImages moves the cut out of an image', () => {
   assert.equal(adjustCutForImages(600, 0, [{ top: 100, bottom: 300 }]), 600);
 });
 
+test('adjustCutForRects keeps text lines whole', () => {
+  const { adjustCutForRects } = plugin.__test;
+  // Heading near the bottom: cut before it instead of through it.
+  assert.equal(adjustCutForRects(1010, 0, [{ top: 1000, bottom: 1030 }]), 998);
+  // A line at the top that fits: cut after it.
+  assert.equal(adjustCutForRects(20, 0, [{ top: 10, bottom: 30 }]), 32);
+  // No intersection: unchanged.
+  assert.equal(adjustCutForRects(600, 0, [{ top: 100, bottom: 300 }]), 600);
+});
+
 test('analyzePage does not treat a sparse glyph row as blank', () => {
   const { analyzePage } = plugin.__test;
   const width = 40;
