@@ -12,6 +12,7 @@
 
 - PDF page cuts no longer split text lines when message cards have vertical borders: border pixels were making whitespace gaps look like content.
 - Image page-break measurement falls back to the intrinsic image size when layout reports a zero height, keeping images whole across pages.
+- PDF export shows a visual progress bar with a percentage while generating.
 
 ## 2.1.0 — 2026-12-08
 

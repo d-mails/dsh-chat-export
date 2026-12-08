@@ -209,6 +209,10 @@ window.__ModuleLoader__.load({
       '.dshChatExportHint{color:var(--dsw-alias-label-secondary);font-size:13px;margin:14px 0}',
       '.dshChatExportError{color:var(--dsw-alias-state-error-primary);font-size:12px;margin:6px 0}',
       '.dshChatExportNote{color:var(--dsw-alias-label-secondary);font-size:12px;margin:6px 0}',
+      '.dshChatExportProgressWrap{display:flex;align-items:center;gap:10px;margin:8px 0 2px}',
+      '.dshChatExportProgressBar{flex:1;height:8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}',
+      '.dshChatExportProgressFill{height:100%;background:#2563eb;border-radius:999px;transition:width .2s ease}',
+      '.dshChatExportProgressText{font-size:12px;color:var(--dsw-alias-label-secondary);min-width:34px;text-align:right}',
       '.dshChatExportFoot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;border-top:1px solid var(--dsw-alias-border-l2)}',
       '.dshChatExportPrimary{border:1px solid #2563eb;border-radius:8px;padding:8px 16px;background:#2563eb;color:#ffffff;font:inherit;font-size:13px;cursor:pointer}',
       '.dshChatExportPrimary:disabled{opacity:.55;cursor:not-allowed}',
@@ -887,6 +891,7 @@ ${fragment?.bodyHtml ?? ''}
       const [redact, setRedact] = useState(true);
       const [busy, setBusy] = useState(false);
       const [cancelling, setCancelling] = useState(false);
+      const [pdfProgress, setPdfProgress] = useState(0);
       const [error, setError] = useState(null);
       const [note, setNote] = useState(null);
       const dialogRef = useRef(null);
@@ -1035,9 +1040,12 @@ ${fragment?.bodyHtml ?? ''}
             setNote(t('exported', { name: stem + '.html' }));
           } else {
             setNote(t('generatingPdf'));
+            setPdfProgress(0);
             try {
               const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta, (progress) => {
-                setNote(t('generatingPdfProgress', { percent: Math.round(progress * 100) }));
+                const percent = Math.round(progress * 100);
+                setPdfProgress(percent);
+                setNote(t('generatingPdfProgress', { percent }));
               });
               saveBlob(blob, stem + '.pdf');
               setNote(t('exported', { name: stem + '.pdf' }));
@@ -1066,6 +1074,7 @@ ${fragment?.bodyHtml ?? ''}
         } finally {
           buildAbort.current = null;
           setCancelling(false);
+          setPdfProgress(0);
           setBusy(false);
         }
       }
@@ -1314,6 +1323,22 @@ ${fragment?.bodyHtml ?? ''}
                       turnBody,
                       error !== null ? jsx('p', { className: 'dshChatExportError', role: 'alert', children: error }) : null,
                       note !== null ? jsx('p', { className: 'dshChatExportNote', role: 'status', 'aria-live': 'polite', children: note }) : null,
+                      busy && format === 'pdf'
+                        ? jsxs('div', {
+                          className: 'dshChatExportProgressWrap',
+                          children: [
+                            jsx('div', {
+                              className: 'dshChatExportProgressBar',
+                              role: 'progressbar',
+                              'aria-valuemin': 0,
+                              'aria-valuemax': 100,
+                              'aria-valuenow': pdfProgress,
+                              children: jsx('div', { className: 'dshChatExportProgressFill', style: { width: pdfProgress + '%' } }),
+                            }),
+                            jsx('span', { className: 'dshChatExportProgressText', children: pdfProgress + '%' }),
+                          ],
+                        })
+                        : null,
                     ],
                   }),
                   jsxs('div', {
