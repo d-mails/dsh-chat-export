@@ -11,6 +11,8 @@
 ### Fixed
 
 - PDF pagination now flows content into per-page layouts instead of slicing one long raster image; message blocks, tables, code blocks and images are placed whole, and oversized blocks are scaled to fit until line-level splitting lands in the next step.
+- Flow pagination waits for every image to load before measuring blocks, so messages with multiple images keep all of them instead of only the first.
+- The dialog export button stays disabled until both the conversation list and the turn list finish loading.
 - PDF page cuts no longer split text lines when message cards have vertical borders: border pixels were making whitespace gaps look like content.
 - Image page-break measurement falls back to the intrinsic image size when layout reports a zero height, keeping images whole across pages.
 - PDF export shows a visual progress bar with a percentage while generating, pinned in the dialog footer so it stays visible above long turn lists.

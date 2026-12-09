@@ -851,7 +851,19 @@ ${fragment?.bodyHtml ?? ''}
      * placed whole; a block taller than one page is scaled down (step 1) so it
      * can never be split by a page boundary.
      */
-    function paginateFragment(fragment) {
+    function waitForImages(root) {
+      const images = Array.from(root.querySelectorAll?.('img') ?? []);
+      return Promise.all(images.map((image) => new Promise((resolve) => {
+        if (image.complete === true) {
+          resolve();
+          return;
+        }
+        image.addEventListener('load', resolve, { once: true });
+        image.addEventListener('error', resolve, { once: true });
+      })));
+    }
+
+    async function paginateFragment(fragment) {
       if (typeof document === 'undefined') return [];
       const host = document.createElement('div');
       host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + A4W + 'px;visibility:hidden;';
@@ -864,6 +876,7 @@ ${fragment?.bodyHtml ?? ''}
       host.appendChild(source);
       document.body.appendChild(host);
       try {
+        await waitForImages(source);
         const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
         const blocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
         const available = PAGE_BODY_H - 64;
@@ -873,6 +886,7 @@ ${fragment?.bodyHtml ?? ''}
         for (const block of blocks) {
           const node = block.cloneNode(true);
           current.doc.appendChild(node);
+          await waitForImages(node);
           let height = current.doc.getBoundingClientRect().height;
           if (height <= available) continue;
           current.doc.removeChild(node);
@@ -915,7 +929,7 @@ ${fragment?.bodyHtml ?? ''}
 
     async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
       const css = cssForRaster(fragment.style);
-      const pages = paginateFragment(fragment);
+      const pages = await paginateFragment(fragment);
       if (pages.length === 0) {
         const empty = createPageElement();
         const note = document.createElement('p');
@@ -1258,7 +1272,7 @@ ${fragment?.bodyHtml ?? ''}
         });
       }
 
-      const canExport = !busy && turns.status === 'ready' && selectedCount > 0;
+      const canExport = !busy && sessions.status === 'ready' && turns.status === 'ready' && selectedCount > 0;
 
       return jsxs('div', {
         className: 'dshChatExportControls',
