@@ -35,6 +35,7 @@ jobs:
         run: npm dist-tag add "dsh-chat-export-kit@$VERSION" latest
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ inputs.version }}
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
