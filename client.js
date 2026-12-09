@@ -412,6 +412,8 @@ ${fragment?.bodyHtml ?? ''}
       return String(style).replace(/body\.dsh-export/gu, '.dsh-export')
         + '\n.dsh-export{width:' + A4W + 'px;background:#ffffff}'
         + '\n.dsh-export img{max-width:100%;max-height:' + Math.round(PAGE_BODY_H - 24) + 'px;width:auto;height:auto}'
+        + '\n.dsh-img-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}'
+        + '\n.dsh-img-grid img{width:100%;height:auto;max-height:' + Math.round((PAGE_BODY_H - 64) / 2) + 'px;object-fit:contain}'
         + '\n.dsh-md pre.dsh-code code{white-space:pre-wrap;overflow-wrap:anywhere}';
     }
 
@@ -863,6 +865,100 @@ ${fragment?.bodyHtml ?? ''}
       })));
     }
 
+    function isImageUnit(node) {
+      if (node.matches?.('img')) return true;
+      return node.matches?.('p') === true
+        && node.querySelector('img') !== null
+        && node.textContent.trim() === '';
+    }
+
+    function imageFromUnit(node) {
+      if (node.matches('img')) return node.cloneNode(true);
+      const image = node.querySelector('img');
+      return image === null ? node.cloneNode(true) : image.cloneNode(true);
+    }
+
+    function wrapUnit(block, content, first) {
+      if (block.matches('article.dsh-msg')) {
+        const shell = block.cloneNode(false);
+        if (first) {
+          const role = block.querySelector(':scope > .dsh-role');
+          if (role !== null) shell.appendChild(role.cloneNode(true));
+        }
+        const md = document.createElement('div');
+        md.className = 'dsh-md';
+        md.appendChild(content);
+        shell.appendChild(md);
+        return shell;
+      }
+      if (block.matches('details.dsh-details')) {
+        const shell = block.cloneNode(false);
+        if (first) {
+          const summary = block.querySelector(':scope > summary');
+          if (summary !== null) shell.appendChild(summary.cloneNode(true));
+        }
+        shell.appendChild(content);
+        return shell;
+      }
+      return content;
+    }
+
+    /**
+     * Break messages into paragraph/image-sized units so a single long message
+     * does not have to be scaled as a whole. Consecutive images become a 2-up
+     * grid (max four per grid) so they flow across pages.
+     */
+    function flattenBlocks(blocks) {
+      const units = [];
+      for (const block of blocks) {
+        if (block.matches('article.dsh-msg') || block.matches('details.dsh-details')) {
+          const md = block.querySelector(':scope > .dsh-md');
+          const children = md === null ? [] : Array.from(md.children);
+          if (children.length === 0) {
+            units.push(block);
+            continue;
+          }
+          let first = true;
+          let grid = null;
+          const flushGrid = () => {
+            if (grid === null) return;
+            units.push(wrapUnit(block, grid, first));
+            first = false;
+            grid = null;
+          };
+          for (const child of children) {
+            if (isImageUnit(child)) {
+              if (grid === null) {
+                grid = document.createElement('div');
+                grid.className = 'dsh-img-grid';
+              }
+              grid.appendChild(imageFromUnit(child));
+              if (grid.children.length >= 4) flushGrid();
+              continue;
+            }
+            flushGrid();
+            units.push(wrapUnit(block, child.cloneNode(true), first));
+            first = false;
+          }
+          flushGrid();
+        } else {
+          units.push(block);
+        }
+      }
+      return units;
+    }
+
+    function ensurePageFits(page, available) {
+      const doc = page.querySelector('.dsh-export-doc');
+      if (doc === null) return;
+      const height = doc.getBoundingClientRect().height;
+      if (height <= available || height <= 0) return;
+      const scale = available / height;
+      doc.style.transformOrigin = 'top left';
+      doc.style.transform = `scale(${scale})`;
+      doc.style.width = `${100 / scale}%`;
+    }
+
     async function paginateFragment(fragment) {
       if (typeof document === 'undefined') return [];
       const host = document.createElement('div');
@@ -878,7 +974,7 @@ ${fragment?.bodyHtml ?? ''}
       try {
         await waitForImages(source);
         const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
-        const blocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
+        const blocks = flattenBlocks(Array.from(sourceDoc.children).map((block) => block.cloneNode(true)));
         const available = PAGE_BODY_H - 64;
         const pages = [];
         let current = createPageElement();
@@ -891,6 +987,7 @@ ${fragment?.bodyHtml ?? ''}
           if (height <= available) continue;
           current.doc.removeChild(node);
           if (current.doc.children.length > 0) {
+            ensurePageFits(current.page, available);
             pages.push(current.page.outerHTML);
             current = createPageElement();
             host.appendChild(current.page);
@@ -909,7 +1006,10 @@ ${fragment?.bodyHtml ?? ''}
             current.doc.appendChild(wrapper);
           }
         }
-        if (current.doc.children.length > 0) pages.push(current.page.outerHTML);
+        if (current.doc.children.length > 0) {
+          ensurePageFits(current.page, available);
+          pages.push(current.page.outerHTML);
+        }
         return pages;
       } finally {
         host.remove();

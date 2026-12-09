@@ -1,21 +1,20 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 — 2026-12-09
 
 ### Changed
 
 - Release tags now publish to the npm `next` dist-tag and create a draft GitHub Release; a tested release is promoted to `latest` with the `promote` workflow (optionally gated by the `release` GitHub Environment).
-
-## 2.1.1 — 2026-12-08
+- PDF pagination now flows content into per-page layouts instead of slicing one long raster image; message blocks, tables, code blocks and images are placed whole, and oversized blocks are scaled to fit until line-level splitting lands in the next step.
+- Flow pagination waits for every image to load before measuring blocks, so messages with multiple images keep all of them instead of only the first.
+- Consecutive images are grouped into a two-column grid (up to four per grid) so image-heavy messages flow across pages instead of being shrunk as one block.
+- The dialog export button stays disabled until both the conversation list and the turn list finish loading.
+- PDF export shows a visual progress bar with a percentage while generating, pinned in the dialog footer so it stays visible above long turn lists.
 
 ### Fixed
 
-- PDF pagination now flows content into per-page layouts instead of slicing one long raster image; message blocks, tables, code blocks and images are placed whole, and oversized blocks are scaled to fit until line-level splitting lands in the next step.
-- Flow pagination waits for every image to load before measuring blocks, so messages with multiple images keep all of them instead of only the first.
-- The dialog export button stays disabled until both the conversation list and the turn list finish loading.
 - PDF page cuts no longer split text lines when message cards have vertical borders: border pixels were making whitespace gaps look like content.
 - Image page-break measurement falls back to the intrinsic image size when layout reports a zero height, keeping images whole across pages.
-- PDF export shows a visual progress bar with a percentage while generating, pinned in the dialog footer so it stays visible above long turn lists.
 
 ## 2.1.0 — 2026-12-08
 

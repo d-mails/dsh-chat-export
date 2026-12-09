@@ -1,6 +1,6 @@
 {
   "name": "dsh-chat-export-kit",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Export DeepSeek Harness conversations to Markdown, HTML or PDF with full dsh-ui rendering, print-ready pagination, embedded image attachments and sensitive-data masking. Pick any session, choose turns, ignore the questioner's messages, and optionally include thinking, tool calls and intermediate assistant steps.",
   "license": "MIT",
   "author": "dsh-chat-export contributors",
