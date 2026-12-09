@@ -805,82 +805,99 @@ ${fragment?.bodyHtml ?? ''}
       return canvas;
     }
 
-    async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
-      const estimatedHeight = measureExportHeight(fragment);
-      if (estimatedHeight !== null && estimatedHeight > PAGE_BODY_H * (MAX_PDF_PAGES + 1)) {
-        throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
-      }
-      const css = cssForRaster(fragment.style);
-      const bodyHtml = fragment.bodyHtml;
-      const breakRects = await measureBreakRects(fragment);
-      const renderHeight = PAGE_BODY_H + PAGE_SLACK;
-      const chunkHeight = PDF_CHUNK_PAGES * PAGE_BODY_H + PAGE_SLACK;
-      const slices = [];
-      let start = 0;
-      for (let guard = 0; guard < 300; guard++) {
-        if (isCancelled()) throw new Error('cancelled');
-        const chunk = await rasterPage(svgForPage(bodyHtml, css, start, chunkHeight), chunkHeight);
-        let offset = 0;
-        let produced = 0;
-        let finished = false;
-        while (produced < PDF_CHUNK_PAGES && offset < chunkHeight) {
-          if (isCancelled()) throw new Error('cancelled');
-          const windowCanvas = copyCanvasWindow(
-            chunk,
-            Math.round(offset * SCALE),
-            Math.round(renderHeight * SCALE),
-          );
-          const info = analyzePage(windowCanvas);
-          if (info.blank) {
-            finished = true;
-            break;
+    function createPageElement() {
+      const page = document.createElement('div');
+      page.className = 'dsh-export';
+      page.style.cssText = 'width:' + A4W + 'px;height:' + PAGE_BODY_H + 'px;box-sizing:border-box;padding:32px 20px;overflow:hidden;background:#ffffff';
+      const doc = document.createElement('div');
+      doc.className = 'dsh-export-doc';
+      doc.style.display = 'flow-root';
+      page.appendChild(doc);
+      return { page, doc };
+    }
+
+    /**
+     * Flow the document into fixed-height pages before rasterizing. Blocks are
+     * placed whole; a block taller than one page is scaled down (step 1) so it
+     * can never be split by a page boundary.
+     */
+    function paginateFragment(fragment) {
+      if (typeof document === 'undefined') return [];
+      const host = document.createElement('div');
+      host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + A4W + 'px;visibility:hidden;';
+      const style = document.createElement('style');
+      style.textContent = cssForRaster(fragment.style);
+      host.appendChild(style);
+      const source = document.createElement('div');
+      source.className = 'dsh-export';
+      source.innerHTML = xhtmlBody(fragment.bodyHtml);
+      host.appendChild(source);
+      document.body.appendChild(host);
+      try {
+        const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
+        const blocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
+        const available = PAGE_BODY_H - 64;
+        const pages = [];
+        let current = createPageElement();
+        host.appendChild(current.page);
+        for (const block of blocks) {
+          const node = block.cloneNode(true);
+          current.doc.appendChild(node);
+          let height = current.doc.getBoundingClientRect().height;
+          if (height <= available) continue;
+          current.doc.removeChild(node);
+          if (current.doc.children.length > 0) {
+            pages.push(current.page.outerHTML);
+            current = createPageElement();
+            host.appendChild(current.page);
           }
-          let cutCss;
-          if (info.contentBottomCss <= PAGE_BODY_H - 0.5) {
-            cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
-          } else if (info.cutCss !== null) {
-            cutCss = Math.min(PAGE_BODY_H, info.cutCss);
-          } else {
-            cutCss = PAGE_BODY_H; // extremely dense block without a gap; last resort
-          }
-          if (cutCss < 8) cutCss = Math.min(PAGE_BODY_H, info.contentBottomCss + 6);
-          cutCss = adjustCutForRects(cutCss, start, breakRects);
-          const cutPx = Math.max(1, Math.min(windowCanvas.height, Math.round(cutCss * SCALE)));
-          if (slices.length >= MAX_PDF_PAGES) {
-            throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
-          }
-          const sliceCanvas = copyCanvasWindow(windowCanvas, 0, cutPx);
-          slices.push({
-            bytes: dataUrlToBytes(sliceCanvas.toDataURL('image/jpeg', 0.92)),
-            width: sliceCanvas.width,
-            height: sliceCanvas.height,
-          });
-          if (typeof onProgress === 'function' && estimatedHeight) {
-            onProgress(Math.min(0.85, start / estimatedHeight));
-          }
-          start += cutCss;
-          offset += cutCss;
-          produced++;
-          if (cutCss <= 1) {
-            finished = true;
-            break;
+          current.doc.appendChild(node);
+          height = current.doc.getBoundingClientRect().height;
+          if (height > available) {
+            const scale = Math.max(0.35, available / height);
+            const wrapper = document.createElement('div');
+            wrapper.style.height = `${Math.ceil(height * scale)}px`;
+            node.style.transformOrigin = 'top left';
+            node.style.transform = `scale(${scale})`;
+            node.style.width = `${100 / scale}%`;
+            current.doc.removeChild(node);
+            wrapper.appendChild(node);
+            current.doc.appendChild(wrapper);
           }
         }
-        if (finished || produced === 0) break;
+        if (current.doc.children.length > 0) pages.push(current.page.outerHTML);
+        return pages;
+      } finally {
+        host.remove();
       }
-      if (slices.length === 0) {
-        const blank = document.createElement('canvas');
-        blank.width = Math.round(A4W * SCALE);
-        blank.height = Math.round(PAGE_BODY_H * SCALE);
-        const context = blank.getContext('2d');
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, blank.width, blank.height);
-        slices.push({
-          bytes: dataUrlToBytes(blank.toDataURL('image/jpeg', 0.92)),
-          width: blank.width,
-          height: blank.height,
-        });
+    }
+
+    async function rasterPageHtml(pageHtml, css) {
+      const inner =
+        '<div xmlns="http://www.w3.org/1999/xhtml">' +
+        '<style>' + css + '</style>' +
+        pageHtml +
+        '</div>';
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + A4W + '" height="' + PAGE_BODY_H + '">' +
+        '<foreignObject x="0" y="0" width="' + A4W + '" height="' + PAGE_BODY_H + '">' + inner + '</foreignObject></svg>';
+      return rasterPage(svg, PAGE_BODY_H);
+    }
+
+    async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
+      const css = cssForRaster(fragment.style);
+      const pages = paginateFragment(fragment);
+      if (pages.length === 0) {
+        const empty = createPageElement();
+        const note = document.createElement('p');
+        note.className = 'dsh-empty';
+        note.textContent = t('empty');
+        empty.doc.appendChild(note);
+        pages.push(empty.page.outerHTML);
       }
+      if (pages.length > MAX_PDF_PAGES) {
+        throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
+      }
+      if (typeof onProgress === 'function') onProgress(0.05);
       const title = fragment.title || t('fallbackTitle');
       const jpegPages = [];
       if (meta !== null && typeof meta === 'object' && typeof meta.sessionId === 'string') {
@@ -891,16 +908,22 @@ ${fragment?.bodyHtml ?? ''}
           height: cover.height,
         });
       }
-      const total = slices.length;
-      for (let index = 0; index < slices.length; index++) {
+      const total = pages.length;
+      for (let index = 0; index < pages.length; index++) {
         if (isCancelled()) throw new Error('cancelled');
-        const page = await composePage(slices[index], title, index + 1, total);
+        const sliceCanvas = await rasterPageHtml(pages[index], css);
+        const slice = {
+          bytes: dataUrlToBytes(sliceCanvas.toDataURL('image/jpeg', 0.92)),
+          width: sliceCanvas.width,
+          height: sliceCanvas.height,
+        };
+        const page = await composePage(slice, title, index + 1, total);
         jpegPages.push({
           bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),
           width: page.width,
           height: page.height,
         });
-        if (typeof onProgress === 'function') onProgress(0.85 + (0.15 * (index + 1)) / total);
+        if (typeof onProgress === 'function') onProgress(0.05 + (0.95 * (index + 1)) / total);
       }
       if (typeof onProgress === 'function') onProgress(1);
       return assemblePdf(jpegPages);
@@ -1434,7 +1457,7 @@ ${fragment?.bodyHtml ?? ''}
 
     return {
       inject: ['slots', 'locale'],
-      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, adjustCutForRects, i18nDict: I18N_DICT, translate: t, currentLang },
+      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, adjustCutForRects, paginateFragment, i18nDict: I18N_DICT, translate: t, currentLang },
       apply(ctx) {
         if (typeof ctx.effect === 'function') ctx.effect(ensureStyle, 'chat-export: styles');
         else ensureStyle();
