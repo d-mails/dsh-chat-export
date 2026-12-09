@@ -1,126 +1,126 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/icon-180.png" width="72" height="72" alt="DSH Chat Export icon">
+  <img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/icon-180.png" width="72" height="72" alt="DSH Chat Export 图标">
 </p>
 
 <h1 align="center">DSH Chat Export</h1>
 
-<p align="center">English | <a href="README.zh.md">简体中文</a></p>
+<p align="center"><a href="README.en.md">English</a> | 简体中文</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-chat-export-kit"><img src="https://img.shields.io/npm/v/dsh-chat-export-kit?style=flat-square" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/dsh-chat-export-kit"><img src="https://img.shields.io/npm/v/dsh-chat-export-kit?style=flat-square" alt="npm 版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/DSH-0.2.2--rc.5-blue?style=flat-square" alt="DSH 0.2.2-rc.5"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D24.9-brightgreen?style=flat-square" alt="Node >= 24.9"></a>
 </p>
 
-Export the current conversation — or any historical session — to **Markdown / HTML / PDF**. Everything runs locally in your browser; nothing is uploaded.
+把当前对话或任意历史会话导出成 **Markdown、HTML 或 PDF**。整个过程都在本地浏览器里完成，不会上传任何内容。
 
-## Screenshots
+## 截图
 
-<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-1.png" width="480" alt="Export icon in the DSH session header, highlighted by an arrow">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-1.png" width="480" alt="DSH 会话标题栏中的导出图标（箭头所指）">
 
-*The export icon in the session header (highlighted).*
+*导出入口在会话标题栏右侧，和分享、更多等按钮放在一起。*
 
-<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-2.png" width="720" alt="Export dialog with conversation, format and content options">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-2.png" width="720" alt="导出对话框：对话、格式与内容选项">
 
-*Pick any conversation, format, content options and turns.*
+*在弹窗里选择会话、格式和要包含的内容，再勾选需要的回合。*
 
-<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-3.png" width="720" alt="Exported PDF with cover page and page numbers">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-3.png" width="720" alt="导出的 PDF：封面与页码">
 
-*PDF output with a cover page, running header and page numbers.*
+*PDF 带封面、页眉和「第 X / Y 页」页码，图片按两列网格排版，不会把整条消息压成一张小图。*
 
-<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-4.png" width="720" alt="Exported HTML page">
+<img src="https://raw.githubusercontent.com/d-mails/dsh-chat-export/main/assets/screenshot-4.png" width="720" alt="导出的 HTML 页面">
 
-*HTML output keeps the same styling as a self-contained page.*
+*HTML 是带样式的独立页面，可以直接打开或分享。*
 
-## Features
+## 功能
 
-- **Pick any conversation**: the export icon in the session header opens a dialog; it defaults to the current session and lets you choose any other session from a dropdown.
-- **Three formats**: Markdown, HTML (a self-contained styled page), and PDF (rasterized in the browser, CJK-friendly, print-ready).
-- **dsh-ui aware**: DSH's interactive `dsh-ui` blocks (tables, charts, cards, steps, timelines, diffs and more) are rendered as real document elements in HTML and PDF instead of being flattened or dropped; unsupported block types fall back to a collapsible copy of their source.
-- **Print-ready PDF**: an optional cover page with the conversation title, session id, export time and turn count, plus a running header and `Page X of Y` footers on every page.
-- **Image attachments**: images referenced by the conversation are embedded into HTML and PDF (up to 5 MB per image and 30 MB per export); larger images stay as readable labels.
-- **Thinking optional**: reasoning is skipped by default; enable “Include thinking” to export it in collapsible blocks.
-- **Tool calls optional**: tool calls and results are skipped by default; enable “Include tool calls” to export each call’s arguments and result (long results are truncated).
-- **Intermediate steps optional**: by default each turn exports only its final assistant reply; enable “Include intermediate assistant messages” to keep every assistant step of the turn.
-- **Privacy masking**: by default, API keys/tokens, password fields, local paths, email addresses, phone numbers, IP addresses and private-key blocks are replaced with type labels (`[API_KEY]`, `[PATH]`, …) in every format. The conversation title is left untouched, and the source session is never modified.
-- **Turn selection**: lists every Q&A turn, all selected by default; tick/untick individual turns or select all/clear.
-- **Ignore the questioner**: option to export only assistant replies, dropping user prompts (composable with thinking/tools).
-- **Local-only security**: the plugin reads `sessionQuery` through same-origin host routes; data moves only between the local host process and the local browser.
-- **Bilingual UI**: follows the DSH locale — English and 简体中文, for both the interface and the exported labels.
+- **任意会话都能导出**：点标题栏的导出图标打开弹窗，默认当前会话，也可以从下拉框切换到其他历史会话。
+- **三种格式**：Markdown、带样式的独立 HTML 页面，以及浏览器本地生成的 PDF（对中文友好，按打印版式排版）。
+- **dsh-ui 组件按原样排版**：表格、图表、卡片、步骤、时间线、diff 等 DSH 交互组件在 HTML 和 PDF 里会按真实文档元素呈现；暂不支持的类型会折叠成原始 JSON，不会悄悄丢掉内容。
+- **打印级 PDF**：可选封面（标题、会话短 ID、导出时间、回合数），每页带页眉和页码；多张图片会自动排成两列网格，长消息按段落分页，不会整段缩得很小。
+- **图片附件内嵌**：会话里的图片会嵌入 HTML 和 PDF（单张 ≤5MB、单次导出总计 ≤30MB）；超限图片保留名称、尺寸等文字说明。
+- **思考过程可选**：默认不导出 reasoning；勾选「包含思考过程」后以可折叠区块呈现。
+- **工具调用可选**：默认不导出工具调用和结果；勾选后保留参数与结果（过长会自动截断）。
+- **中间助手消息可选**：默认每轮只保留最终回复；打开「包含中间助手消息」后会保留该轮的所有助手步骤。
+- **隐私脱敏**：默认把 API Key / Token、密码字段、本地路径、邮箱、电话、IP、私钥块替换成 `[API_KEY]`、`[PATH]` 等类型标签，三种格式都生效；会话标题不脱敏，磁盘上的会话内容也不会被修改。
+- **按回合挑选**：列出全部问答回合，默认全选，可以单条勾选，也可以全选或清空。
+- **只看助手回复**：可以忽略用户提问，只导出助手回答（能和思考/工具开关叠加使用）。
+- **数据不出本机**：插件通过同源 Host 路由读取 `sessionQuery`，内容只在本地 Host 进程和本地浏览器之间传递。
+- **中英双语界面**：跟随 DSH 界面语言，简体中文和 English 都支持。
 
-## Install
+## 安装
 
-Requires DeepSeek Harness Web (desktop app or `dsh web`) and Node.js ≥ 24.9 (the Node floor of DSH 0.2.2).
+前置：DeepSeek Harness Web（桌面版或 `dsh web`），Node.js ≥ 24.9（DSH 0.2.2 的 Node 下限）。
 
-From npm:
+从 npm 安装（推荐）：
 
 ```bash
 dsh plugin --profile web add dsh-chat-export-kit
 ```
 
-From GitHub (source install):
+从 GitHub 源码安装：
 
 ```bash
 dsh plugin --profile web add github:d-mails/dsh-chat-export
 ```
 
-From a local checkout:
+从本地目录安装：
 
 ```bash
 dsh plugin --profile web add ./dsh-chat-export
 ```
 
-Restart `dsh web` (or reopen DSH) after installing; the export icon appears at the right of the session header.
+把命令里的 `web` 换成你的 profile 名（例如 `desktop`）。装完重启 DSH 或重新打开窗口，在任意对话的标题栏右侧就能看到导出图标。
 
-## Usage
+## 使用
 
-1. Open any conversation and click the **export icon** (downward arrow) in the header.
-2. Choose the conversation and format; toggle “Include thinking”, “Include tool calls”, “Include intermediate assistant messages” and “Ignore questioner content” as needed.
-3. Untick the turns you do not want (all are selected by default).
-4. Click **Export**; the browser downloads `<title>--<short-session-id>.<md|html|pdf>`.
+1. 打开任意对话，点标题栏右侧的**导出图标**。
+2. 选择会话和格式，按需勾选「包含思考过程」「包含工具调用与结果」「包含中间助手消息」「忽略提问内容」。
+3. 在回合列表里取消不想要的回合（默认全部选中）。
+4. 点**导出**，浏览器会下载 `<标题>--<会话短ID>.<md|html|pdf>`。
 
-## Compatibility
+## 兼容性
 
-| DSH | Platform | Status |
+| DSH | 平台 | 状态 |
 | --- | --- | --- |
-| 0.2.2-rc.5 | Web (desktop app / `dsh web`) | tested |
-| older 0.2.x | Web | not verified; `sessionQuery` / `webServer` shapes may differ |
+| 0.2.2-rc.5 | Web（桌面版 / `dsh web`） | 已验证 |
+| 更早的 0.2.x | Web | 未验证；`sessionQuery` / `webServer` 接口可能不同 |
 
-Requires Node.js ≥ 24.9 (the Node floor of DSH 0.2.2). DSH evolves quickly and plugin APIs may change. If the plugin breaks after a DSH upgrade, check the current `sessionQuery` / `webServer` contracts.
+需要 Node.js ≥ 24.9。DSH 还在快速迭代，插件 API 可能变化；升级 DSH 后如果插件失效，请对照新版 `sessionQuery` / `webServer` 接口调整。
 
-## Notes and limitations
+## 说明与限制
 
-- PDF export rasterizes the exported HTML into a multi-page PDF of **full-page images**. Page breaks are chosen inside whitespace bands of the real rendering; extremely dense blocks without a usable band may still be cut. Because pages are images, PDF text is **not selectable/searchable** and files are larger; generation time grows with conversation length (long chats can be dozens of pages). A Cancel button aborts the request and the rasterization, and the status line shows a percentage.
-- If the environment cannot generate the PDF directly (or the conversation is too long), it opens a print view so you can “Save as PDF”; if the print view itself cannot open, it downloads HTML instead.
-- Only human messages and each turn’s final assistant reply are exported by default; intermediate assistant steps are available through the “Include intermediate assistant messages” option.
-- Image attachments are embedded as data URIs, limited to PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export; other files and oversized images are represented as readable labels (name, dimensions, size).
-- `dsh-ui` block types that cannot be rendered as document markup (Mermaid, SVG, 3D scenes, unknown types) fall back to a collapsed copy of their JSON source.
-- The Markdown converter does not support math, deeply nested lists, or other advanced syntax.
-- The session list shows at most 300 sessions and excludes subagent sessions.
-- “Ignore questioner content” is a global toggle, not a per-turn option.
+- PDF 由浏览器把导出页面逐页渲染成**整页图片**后组装，所以文字**不可选中、不可搜索**，文件也会偏大；长会话可能有几十页，生成时间随内容增加。生成时状态栏会显示百分比，随时可以取消。
+- 如果直接生成 PDF 失败（或页数超过上限），会自动打开打印视图让你「另存为 PDF」；打印视图也打不开时会改为下载 HTML。
+- 默认只导出用户消息和每轮最终的助手回复；中间的助手步骤可以通过「包含中间助手消息」打开。
+- 图片附件以 data URI 内嵌，仅限 PNG/JPEG/WebP/GIF，单张 ≤5MB、单次导出 ≤30MB；其他文件或超限图片会显示为文字标签（名称、尺寸、字节数）。
+- 无法渲染成文档元素的 `dsh-ui` 类型（Mermaid、SVG、3D 场景、未知类型）会折叠成原始 JSON。
+- Markdown 转换不支持数学公式、复杂嵌套列表等高级语法。
+- 会话列表最多显示 300 个会话，不包含 subagent 子会话。
+- 「忽略提问内容」是全局开关，不能按回合单独设置。
 
-## Privacy
+## 隐私
 
-Export is fully local: the plugin makes no outbound internet requests, writes no remote storage, and has no telemetry. Conversation content moves only between the local host process and the local browser that requested it, over same-origin routes.
+导出全程在本地完成：插件不访问外网、不写远程存储、没有遥测。对话内容只在本地 Host 进程和发起导出的浏览器之间、通过同源路由传递。
 
-## FAQ
+## 常见问题
 
-- **The export button disappeared after upgrading.** 2.0.0 registered its client bundle under the old module id; install 2.0.1 or newer.
-- **Why does the marketplace show a “network” capability?** The plugin calls only its own same-origin host routes on the local machine; it makes no outbound internet requests and has no telemetry.
-- **Why are the marketplace version and download count stale?** The catalog rebuilds daily, and npm download totals appear 24–72 hours after the first downloads.
-- **How can I try a new release early?** Release tags publish to npm’s `next` tag first: `dsh plugin --profile <name> add dsh-chat-export-kit@next`. Stable releases are promoted to `latest` after verification.
-- **Can I search text in the PDF?** No — PDF pages are rendered images. Use HTML or Markdown when text search matters.
-- **Why is an attachment missing?** Only PNG/JPEG/WebP/GIF up to 5 MB each and 30 MB per export are embedded; other files are shown as readable labels.
+- **升级后导出按钮不见了？** 2.0.0 的客户端 bundle 注册在旧模块 id 下；安装 2.0.1 或更新版本即可。
+- **市场为什么显示 “network” 能力标签？** 插件只调用本机同源的 Host 路由，不向互联网发请求，也没有遥测。
+- **市场的版本号/下载量为什么不更新？** 目录每天重建一次；npm 下载量在首次下载后 24–72 小时才出现。
+- **想提前用新版本？** 发版会先发到 npm 的 `next` 标签：`dsh plugin --profile <name> add dsh-chat-export-kit@next`，验证通过后再提升为 `latest`。
+- **PDF 里的文字能搜索吗？** 不能，PDF 页面是图片；需要文字搜索时请导出 HTML 或 Markdown。
+- **附件为什么缺失？** 只内嵌 PNG/JPEG/WebP/GIF，单张 ≤5MB、单次 ≤30MB；其他文件会显示为可读标签。
 
-## Development
+## 开发
 
-Zero runtime dependencies, pure ESM. Host code lives in `index.js` and `src/`; the browser half is `client.js`.
+零运行时依赖，纯 ESM。Host 端代码在 `index.js` 和 `src/`，浏览器端在 `client.js`。
 
 ```bash
 node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js
 ```
 
-## License
+## 许可
 
 [MIT](LICENSE)
