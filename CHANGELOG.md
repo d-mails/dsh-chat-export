@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.0 — 2026-12-09
+
+### Changed
+
+- PDF pagination splits long tables by row (repeating the table header on each page), code blocks by line, and lists by item.
+- Consecutive images use a two-column row layout; each row flows independently so image-heavy messages do not shrink a whole grid.
+- Removed the page-level scaling fallback; only a single element that is taller than a page is scaled.
+
 ## 2.2.0 — 2026-12-09
 
 ### Changed

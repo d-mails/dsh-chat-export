@@ -908,6 +908,52 @@ ${fragment?.bodyHtml ?? ''}
      * does not have to be scaled as a whole. Consecutive images become a 2-up
      * grid (max four per grid) so they flow across pages.
      */
+    function splitFlowChild(child) {
+      if (child.matches('table')) {
+        const rows = Array.from(child.tBodies[0]?.rows ?? []);
+        if (rows.length <= 8) return null;
+        const chunks = [];
+        for (let start = 0; start < rows.length; start += 8) {
+          const table = child.cloneNode(false);
+          const head = child.tHead?.cloneNode(true);
+          if (head !== undefined) table.appendChild(head);
+          const body = document.createElement('tbody');
+          for (const row of rows.slice(start, start + 8)) body.appendChild(row.cloneNode(true));
+          table.appendChild(body);
+          chunks.push(table);
+        }
+        return chunks;
+      }
+      if (child.matches('pre')) {
+        const code = child.querySelector('code');
+        const text = code?.textContent ?? child.textContent;
+        const lines = text.split('\n');
+        if (lines.length <= 40) return null;
+        const chunks = [];
+        for (let start = 0; start < lines.length; start += 40) {
+          const pre = child.cloneNode(false);
+          const codeNode = document.createElement('code');
+          if (code?.className) codeNode.className = code.className;
+          codeNode.textContent = lines.slice(start, start + 40).join('\n');
+          pre.appendChild(codeNode);
+          chunks.push(pre);
+        }
+        return chunks;
+      }
+      if (child.matches('ul, ol')) {
+        const items = Array.from(child.children);
+        if (items.length <= 10) return null;
+        const chunks = [];
+        for (let start = 0; start < items.length; start += 10) {
+          const list = child.cloneNode(false);
+          for (const item of items.slice(start, start + 10)) list.appendChild(item.cloneNode(true));
+          chunks.push(list);
+        }
+        return chunks;
+      }
+      return null;
+    }
+
     function flattenBlocks(blocks) {
       const units = [];
       for (const block of blocks) {
@@ -933,12 +979,20 @@ ${fragment?.bodyHtml ?? ''}
                 grid.className = 'dsh-img-grid';
               }
               grid.appendChild(imageFromUnit(child));
-              if (grid.children.length >= 4) flushGrid();
+              if (grid.children.length >= 2) flushGrid();
               continue;
             }
             flushGrid();
-            units.push(wrapUnit(block, child.cloneNode(true), first));
-            first = false;
+            const parts = splitFlowChild(child);
+            if (parts === null) {
+              units.push(wrapUnit(block, child.cloneNode(true), first));
+              first = false;
+            } else {
+              for (const part of parts) {
+                units.push(wrapUnit(block, part, first));
+                first = false;
+              }
+            }
           }
           flushGrid();
         } else {
@@ -946,17 +1000,6 @@ ${fragment?.bodyHtml ?? ''}
         }
       }
       return units;
-    }
-
-    function ensurePageFits(page, available) {
-      const doc = page.querySelector('.dsh-export-doc');
-      if (doc === null) return;
-      const height = doc.getBoundingClientRect().height;
-      if (height <= available || height <= 0) return;
-      const scale = available / height;
-      doc.style.transformOrigin = 'top left';
-      doc.style.transform = `scale(${scale})`;
-      doc.style.width = `${100 / scale}%`;
     }
 
     async function paginateFragment(fragment) {
@@ -987,7 +1030,6 @@ ${fragment?.bodyHtml ?? ''}
           if (height <= available) continue;
           current.doc.removeChild(node);
           if (current.doc.children.length > 0) {
-            ensurePageFits(current.page, available);
             pages.push(current.page.outerHTML);
             current = createPageElement();
             host.appendChild(current.page);
@@ -995,7 +1037,7 @@ ${fragment?.bodyHtml ?? ''}
           current.doc.appendChild(node);
           height = current.doc.getBoundingClientRect().height;
           if (height > available) {
-            const scale = Math.max(0.35, available / height);
+            const scale = Math.max(0.01, Math.min(1, available / height));
             const wrapper = document.createElement('div');
             wrapper.style.height = `${Math.ceil(height * scale)}px`;
             node.style.transformOrigin = 'top left';
@@ -1007,7 +1049,6 @@ ${fragment?.bodyHtml ?? ''}
           }
         }
         if (current.doc.children.length > 0) {
-          ensurePageFits(current.page, available);
           pages.push(current.page.outerHTML);
         }
         return pages;
