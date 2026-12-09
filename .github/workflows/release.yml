@@ -25,10 +25,13 @@ jobs:
         run: npm run coverage
       - name: Pack tarball
         run: npm pack
+      - name: Extract release notes from CHANGELOG
+        run: |
+          node -e "const fs = require('node:fs'); const version = process.env.GITHUB_REF_NAME.replace(/^v/, ''); const lines = fs.readFileSync('CHANGELOG.md', 'utf8').split('\\n'); const start = lines.findIndex((line) => line.startsWith('## ' + version)); if (start < 0) { console.error('CHANGELOG.md has no section for ' + version); process.exit(1); } let end = lines.length; for (let i = start + 1; i < lines.length; i++) { if (lines[i].startsWith('## ')) { end = i; break; } } fs.writeFileSync('release-notes.md', lines.slice(start + 1, end).join('\\n').trim() + '\\n');"
       - name: Create draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dsh-chat-export-kit-*.tgz --draft --generate-notes --title "$GITHUB_REF_NAME"
+        run: gh release create "$GITHUB_REF_NAME" dsh-chat-export-kit-*.tgz --draft --notes-file release-notes.md --title "$GITHUB_REF_NAME"
       - name: Publish to npm next tag
         run: npm publish --provenance --access public --tag next
         env:
