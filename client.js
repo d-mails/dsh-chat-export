@@ -712,6 +712,36 @@ ${fragment?.bodyHtml ?? ''}
       }
     }
 
+    function composePageCanvas(sliceCanvas, header, pageNumber, pageTotal) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(A4W * SCALE);
+      canvas.height = Math.round(A4H * SCALE);
+      const context = canvas.getContext('2d');
+      context.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, A4W, A4H);
+      context.fillStyle = '#6b7280';
+      context.font = '11px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      const headerLine = breakCanvasLines(context, header, A4W - 140, 1)[0] ?? '';
+      context.fillText(headerLine, 48, 24);
+      context.strokeStyle = '#e5e7eb';
+      context.beginPath();
+      context.moveTo(48, 32);
+      context.lineTo(A4W - 48, 32);
+      context.stroke();
+      context.drawImage(sliceCanvas, 0, 0, sliceCanvas.width, sliceCanvas.height, 0, PAGE_MARGIN_TOP, A4W, PAGE_BODY_H);
+      context.strokeStyle = '#e5e7eb';
+      context.beginPath();
+      context.moveTo(48, A4H - PAGE_MARGIN_BOTTOM + 6);
+      context.lineTo(A4W - 48, A4H - PAGE_MARGIN_BOTTOM + 6);
+      context.stroke();
+      context.fillStyle = '#6b7280';
+      context.textAlign = 'center';
+      context.fillText(t('pageOf', { current: pageNumber, total: pageTotal }), A4W / 2, A4H - 14);
+      context.textAlign = 'left';
+      return canvas;
+    }
+
     async function composePage(slice, header, pageNumber, pageTotal) {
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(A4W * SCALE);
@@ -876,7 +906,7 @@ ${fragment?.bodyHtml ?? ''}
       const inner =
         '<div xmlns="http://www.w3.org/1999/xhtml">' +
         '<style>' + css + '</style>' +
-        pageHtml +
+        xhtmlBody(pageHtml) +
         '</div>';
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + A4W + '" height="' + PAGE_BODY_H + '">' +
         '<foreignObject x="0" y="0" width="' + A4W + '" height="' + PAGE_BODY_H + '">' + inner + '</foreignObject></svg>';
@@ -912,12 +942,7 @@ ${fragment?.bodyHtml ?? ''}
       for (let index = 0; index < pages.length; index++) {
         if (isCancelled()) throw new Error('cancelled');
         const sliceCanvas = await rasterPageHtml(pages[index], css);
-        const slice = {
-          bytes: dataUrlToBytes(sliceCanvas.toDataURL('image/jpeg', 0.92)),
-          width: sliceCanvas.width,
-          height: sliceCanvas.height,
-        };
-        const page = await composePage(slice, title, index + 1, total);
+        const page = composePageCanvas(sliceCanvas, title, index + 1, total);
         jpegPages.push({
           bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),
           width: page.width,
@@ -1457,7 +1482,7 @@ ${fragment?.bodyHtml ?? ''}
 
     return {
       inject: ['slots', 'locale'],
-      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, adjustCutForRects, paginateFragment, i18nDict: I18N_DICT, translate: t, currentLang },
+      __test: { ChatExportAction, assemblePdf, compactSelection, cssForRaster, printDocumentFromFragment, shortId, xhtmlBody, analyzePage, adjustCutForImages, adjustCutForRects, paginateFragment, buildPdfBlob, i18nDict: I18N_DICT, translate: t, currentLang },
       apply(ctx) {
         if (typeof ctx.effect === 'function') ctx.effect(ensureStyle, 'chat-export: styles');
         else ensureStyle();
