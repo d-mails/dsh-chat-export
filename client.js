@@ -65,12 +65,17 @@ window.__ModuleLoader__.load({
         "exporting": "Exporting…",
         "generatingPdf": "Generating PDF…",
         "generatingPdfProgress": "Generating PDF… {percent}%",
+        "pdfPhaseAnalyze": "Preparing content…",
+        "pdfPhaseLayout": "Laying out pages…",
+        "pdfPhaseRender": "Rendering page {current} / {total}…",
+        "pdfPhaseAssemble": "Assembling PDF…",
         "exported": "Exported {name}",
         "pdfFallbackNote": "Direct PDF generation did not finish; opened a print view — choose “Save as PDF”. ({reason})",
         "pdfFailHtmlNote": "PDF generation failed; downloaded HTML instead. ({reason})",
         "selectAtLeastOne": "Select at least one turn",
         "requestFailed": "Request failed: HTTP {status}{detail}",
         "pdfRenderFailed": "PDF rendering failed",
+        "pdfFailed": "PDF generation failed: {reason}",
         "tooManyPages": "Conversation is too long (over {pages} pages) for direct PDF generation. Turn off “Include tool calls” or use HTML / Markdown.",
         "loadingSessions": "Loading conversations…",
         "sessionsError": "Failed to load conversations: {message}",
@@ -117,12 +122,17 @@ window.__ModuleLoader__.load({
         "exporting": "正在导出…",
         "generatingPdf": "正在生成 PDF…",
         "generatingPdfProgress": "正在生成 PDF… {percent}%",
+        "pdfPhaseAnalyze": "正在整理内容…",
+        "pdfPhaseLayout": "正在排版页面…",
+        "pdfPhaseRender": "正在渲染第 {current} / {total} 页…",
+        "pdfPhaseAssemble": "正在组装 PDF…",
         "exported": "已导出 {name}",
         "pdfFallbackNote": "PDF 直接生成未成功，已打开打印视图，请在打印窗口选择“另存为 PDF”。（{reason}）",
         "pdfFailHtmlNote": "PDF 生成失败，已改为下载 HTML。（{reason}）",
         "selectAtLeastOne": "请至少选择一个回合",
         "requestFailed": "请求失败：HTTP {status}{detail}",
         "pdfRenderFailed": "PDF 渲染失败",
+        "pdfFailed": "PDF 生成失败：{reason}",
         "tooManyPages": "对话过长（超过 {pages} 页），直接生成 PDF 可能很慢。请关闭“包含工具调用”或改用 HTML / Markdown。",
         "loadingSessions": "正在读取对话列表…",
         "sessionsError": "对话列表读取失败：{message}",
@@ -386,7 +396,7 @@ ${fragment?.bodyHtml ?? ''}
     const A4W = 794;   // A4 at 96dpi
     const A4H = 1123;
     const SCALE = 2;
-    const MAX_PDF_PAGES = 150;
+    const MAX_PDF_PAGES = 400;
     const PDF_CHUNK_PAGES = 4;
 
     function measureExportHeight(fragment) {
@@ -860,8 +870,17 @@ ${fragment?.bodyHtml ?? ''}
           resolve();
           return;
         }
-        image.addEventListener('load', resolve, { once: true });
-        image.addEventListener('error', resolve, { once: true });
+        let timer;
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        timer = setTimeout(finish, 3000);
+        image.addEventListener('load', finish, { once: true });
+        image.addEventListener('error', finish, { once: true });
       })));
     }
 
@@ -954,55 +973,49 @@ ${fragment?.bodyHtml ?? ''}
       return null;
     }
 
-    function flattenBlocks(blocks) {
+    function flattenBlock(block) {
       const units = [];
-      for (const block of blocks) {
-        if (block.matches('article.dsh-msg') || block.matches('details.dsh-details')) {
-          const md = block.querySelector(':scope > .dsh-md');
-          const children = md === null ? [] : Array.from(md.children);
-          if (children.length === 0) {
-            units.push(block);
+      if (block.matches('article.dsh-msg') || block.matches('details.dsh-details')) {
+        const md = block.querySelector(':scope > .dsh-md');
+        const children = md === null ? [] : Array.from(md.children);
+        if (children.length === 0) return [block];
+        let first = true;
+        let grid = null;
+        const flushGrid = () => {
+          if (grid === null) return;
+          units.push(wrapUnit(block, grid, first));
+          first = false;
+          grid = null;
+        };
+        for (const child of children) {
+          if (isImageUnit(child)) {
+            if (grid === null) {
+              grid = document.createElement('div');
+              grid.className = 'dsh-img-grid';
+            }
+            grid.appendChild(imageFromUnit(child));
+            if (grid.children.length >= 2) flushGrid();
             continue;
           }
-          let first = true;
-          let grid = null;
-          const flushGrid = () => {
-            if (grid === null) return;
-            units.push(wrapUnit(block, grid, first));
+          flushGrid();
+          const parts = splitFlowChild(child);
+          if (parts === null) {
+            units.push(wrapUnit(block, child.cloneNode(true), first));
             first = false;
-            grid = null;
-          };
-          for (const child of children) {
-            if (isImageUnit(child)) {
-              if (grid === null) {
-                grid = document.createElement('div');
-                grid.className = 'dsh-img-grid';
-              }
-              grid.appendChild(imageFromUnit(child));
-              if (grid.children.length >= 2) flushGrid();
-              continue;
-            }
-            flushGrid();
-            const parts = splitFlowChild(child);
-            if (parts === null) {
-              units.push(wrapUnit(block, child.cloneNode(true), first));
+          } else {
+            for (const part of parts) {
+              units.push(wrapUnit(block, part, first));
               first = false;
-            } else {
-              for (const part of parts) {
-                units.push(wrapUnit(block, part, first));
-                first = false;
-              }
             }
           }
-          flushGrid();
-        } else {
-          units.push(block);
         }
+        flushGrid();
+        return units;
       }
-      return units;
+      return [block];
     }
 
-    async function paginateFragment(fragment) {
+    async function paginateFragment(fragment, onProgress = null) {
       if (typeof document === 'undefined') return [];
       const host = document.createElement('div');
       host.style.cssText = 'position:absolute;left:-100000px;top:0;width:' + A4W + 'px;visibility:hidden;';
@@ -1017,17 +1030,19 @@ ${fragment?.bodyHtml ?? ''}
       try {
         await waitForImages(source);
         const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
-        const blocks = flattenBlocks(Array.from(sourceDoc.children).map((block) => block.cloneNode(true)));
+        const rootBlocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
         const available = PAGE_BODY_H - 64;
         const pages = [];
         let current = createPageElement();
         host.appendChild(current.page);
-        for (const block of blocks) {
+        let placed = 0;
+        const placeBlock = async (block) => {
           const node = block.cloneNode(true);
           current.doc.appendChild(node);
-          await waitForImages(node);
+          placed++;
+          if (typeof onProgress === 'function') onProgress(Math.min(1, placed / Math.max(1, rootBlocks.length)));
           let height = current.doc.getBoundingClientRect().height;
-          if (height <= available) continue;
+          if (height <= available) return;
           current.doc.removeChild(node);
           if (current.doc.children.length > 0) {
             pages.push(current.page.outerHTML);
@@ -1036,18 +1051,26 @@ ${fragment?.bodyHtml ?? ''}
           }
           current.doc.appendChild(node);
           height = current.doc.getBoundingClientRect().height;
-          if (height > available) {
-            const scale = Math.max(0.01, Math.min(1, available / height));
-            const wrapper = document.createElement('div');
-            wrapper.style.height = `${Math.ceil(height * scale)}px`;
-            node.style.transformOrigin = 'top left';
-            node.style.transform = `scale(${scale})`;
-            node.style.width = `${100 / scale}%`;
-            current.doc.removeChild(node);
-            wrapper.appendChild(node);
-            current.doc.appendChild(wrapper);
+          if (height <= available) return;
+          current.doc.removeChild(node);
+          const parts = flattenBlock(block);
+          if (parts.length > 1) {
+            for (const part of parts) await placeBlock(part);
+            return;
           }
-        }
+          current.doc.appendChild(node);
+          height = current.doc.getBoundingClientRect().height;
+          const scale = Math.max(0.01, Math.min(1, available / height));
+          const wrapper = document.createElement('div');
+          wrapper.style.height = `${Math.ceil(height * scale)}px`;
+          node.style.transformOrigin = 'top left';
+          node.style.transform = `scale(${scale})`;
+          node.style.width = `${100 / scale}%`;
+          current.doc.removeChild(node);
+          wrapper.appendChild(node);
+          current.doc.appendChild(wrapper);
+        };
+        for (const block of rootBlocks) await placeBlock(block);
         if (current.doc.children.length > 0) {
           pages.push(current.page.outerHTML);
         }
@@ -1069,8 +1092,11 @@ ${fragment?.bodyHtml ?? ''}
     }
 
     async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
+      if (typeof onProgress === 'function') onProgress(0, t('pdfPhaseAnalyze'));
       const css = cssForRaster(fragment.style);
-      const pages = await paginateFragment(fragment);
+      const pages = await paginateFragment(fragment, (fraction) => {
+        if (typeof onProgress === 'function') onProgress(0.4 * fraction, t('pdfPhaseLayout'));
+      });
       if (pages.length === 0) {
         const empty = createPageElement();
         const note = document.createElement('p');
@@ -1082,7 +1108,7 @@ ${fragment?.bodyHtml ?? ''}
       if (pages.length > MAX_PDF_PAGES) {
         throw new Error(t('tooManyPages', { pages: MAX_PDF_PAGES }));
       }
-      if (typeof onProgress === 'function') onProgress(0.05);
+      if (typeof onProgress === 'function') onProgress(0.4, t('pdfPhaseRender', { current: 1, total: pages.length }));
       const title = fragment.title || t('fallbackTitle');
       const jpegPages = [];
       if (meta !== null && typeof meta === 'object' && typeof meta.sessionId === 'string') {
@@ -1103,9 +1129,9 @@ ${fragment?.bodyHtml ?? ''}
           width: page.width,
           height: page.height,
         });
-        if (typeof onProgress === 'function') onProgress(0.05 + (0.95 * (index + 1)) / total);
+        if (typeof onProgress === 'function') onProgress(0.4 + (0.55 * (index + 1)) / total, t('pdfPhaseRender', { current: index + 1, total }));
       }
-      if (typeof onProgress === 'function') onProgress(1);
+      if (typeof onProgress === 'function') onProgress(1, t('pdfPhaseAssemble'));
       return assemblePdf(jpegPages);
     }
 
@@ -1297,10 +1323,10 @@ ${fragment?.bodyHtml ?? ''}
             setNote(t('generatingPdf'));
             setPdfProgress(0);
             try {
-              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta, (progress) => {
+              const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta, (progress, label) => {
                 const percent = Math.round(progress * 100);
                 setPdfProgress(percent);
-                setNote(t('generatingPdfProgress', { percent }));
+                setNote(label ?? t('generatingPdfProgress', { percent }));
               });
               saveBlob(blob, stem + '.pdf');
               setNote(t('exported', { name: stem + '.pdf' }));
@@ -1310,6 +1336,8 @@ ${fragment?.bodyHtml ?? ''}
                 return;
               }
               const reason = errorMessage(pdfError);
+              console.error('[dsh-chat-export] PDF generation failed', pdfError);
+              setError(t('pdfFailed', { reason }));
               const printHtml = value.fragment === undefined ? value.html : printDocumentFromFragment(value.fragment);
               if (await printHtmlDocument(printHtml)) {
                 setNote(t('pdfFallbackNote', { reason }));

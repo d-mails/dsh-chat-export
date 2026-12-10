@@ -7,6 +7,8 @@
 - PDF pagination splits long tables by row (repeating the table header on each page), code blocks by line, and lists by item.
 - Consecutive images use a two-column row layout; each row flows independently so image-heavy messages do not shrink a whole grid.
 - Removed the page-level scaling fallback; only a single element that is taller than a page is scaled.
+- Pagination now splits messages lazily only when a message does not fit, which keeps large sessions responsive instead of measuring thousands of blocks up front.
+- PDF progress now shows the current phase (“Preparing content”, “Laying out pages”, “Rendering page X / Y”, “Assembling PDF”) together with the percentage.
 
 ## 2.2.0 — 2026-12-09
 
