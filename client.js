@@ -220,6 +220,7 @@ window.__ModuleLoader__.load({
       '.dshChatExportError{color:var(--dsw-alias-state-error-primary);font-size:12px;margin:6px 0}',
       '.dshChatExportNote{color:var(--dsw-alias-label-secondary);font-size:12px;margin:6px 0}',
       '.dshChatExportProgressWrap{display:flex;align-items:center;gap:10px;margin:0}',
+      '.dshChatExportProgressPhase{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}',
       '.dshChatExportProgressBar{flex:1;height:8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}',
       '.dshChatExportProgressFill{height:100%;background:#2563eb;border-radius:999px;transition:width .2s ease}',
       '.dshChatExportProgressText{font-size:12px;color:var(--dsw-alias-label-secondary);min-width:34px;text-align:right}',
@@ -1028,6 +1029,7 @@ ${fragment?.bodyHtml ?? ''}
       host.appendChild(source);
       document.body.appendChild(host);
       try {
+        if (typeof onProgress === 'function') onProgress(0);
         await waitForImages(source);
         const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
         const rootBlocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
@@ -1095,7 +1097,7 @@ ${fragment?.bodyHtml ?? ''}
       if (typeof onProgress === 'function') onProgress(0, t('pdfPhaseAnalyze'));
       const css = cssForRaster(fragment.style);
       const pages = await paginateFragment(fragment, (fraction) => {
-        if (typeof onProgress === 'function') onProgress(0.4 * fraction, t('pdfPhaseLayout'));
+        if (typeof onProgress === 'function') onProgress(0.4 * fraction, fraction === 0 ? t('pdfPhaseAnalyze') : t('pdfPhaseLayout'));
       });
       if (pages.length === 0) {
         const empty = createPageElement();
@@ -1172,6 +1174,7 @@ ${fragment?.bodyHtml ?? ''}
       const [redact, setRedact] = useState(true);
       const [busy, setBusy] = useState(false);
       const [cancelling, setCancelling] = useState(false);
+      const [pdfPhase, setPdfPhase] = useState('');
       const [pdfProgress, setPdfProgress] = useState(0);
       const [error, setError] = useState(null);
       const [note, setNote] = useState(null);
@@ -1321,11 +1324,13 @@ ${fragment?.bodyHtml ?? ''}
             setNote(t('exported', { name: stem + '.html' }));
           } else {
             setNote(t('generatingPdf'));
+            setPdfPhase(t('pdfPhaseAnalyze'));
             setPdfProgress(0);
             try {
               const blob = await buildPdfBlob(value.fragment, () => cancelledRef.current, value.meta, (progress, label) => {
                 const percent = Math.round(progress * 100);
                 setPdfProgress(percent);
+                setPdfPhase(label ?? '');
                 setNote(label ?? t('generatingPdfProgress', { percent }));
               });
               saveBlob(blob, stem + '.pdf');
@@ -1357,6 +1362,7 @@ ${fragment?.bodyHtml ?? ''}
         } finally {
           buildAbort.current = null;
           setCancelling(false);
+          setPdfPhase('');
           setPdfProgress(0);
           setBusy(false);
         }
@@ -1615,6 +1621,7 @@ ${fragment?.bodyHtml ?? ''}
                         ? jsxs('div', {
                           className: 'dshChatExportProgressWrap',
                           children: [
+                            pdfPhase !== '' ? jsx('span', { className: 'dshChatExportProgressPhase', children: pdfPhase }) : null,
                             jsx('div', {
                               className: 'dshChatExportProgressBar',
                               role: 'progressbar',
