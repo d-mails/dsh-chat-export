@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
         "rowFormat": "Format",
         "rowContent": "Content",
         "unnamedConversation": "Untitled conversation",
+        "currentConversation": "Current conversation",
         "includeReasoning": "Include thinking (off by default)",
         "includeTools": "Include tool calls & results",
         "includeIntermediate": "Include intermediate assistant messages (off by default)",
@@ -91,6 +92,7 @@ window.__ModuleLoader__.load({
         "rowFormat": "格式",
         "rowContent": "内容",
         "unnamedConversation": "未命名对话",
+        "currentConversation": "当前会话",
         "includeReasoning": "包含思考过程（默认忽略）",
         "includeTools": "包含工具调用与结果",
         "includeIntermediate": "包含中间助手消息（默认关闭）",
@@ -1164,7 +1166,7 @@ ${fragment?.bodyHtml ?? ''}
       const [open, setOpen] = useState(false);
       const [sessions, setSessions] = useState({ status: 'idle', list: [], error: null, loadedAt: 0 });
       const [target, setTarget] = useState(sessionId);
-      const [turns, setTurns] = useState({ status: 'idle', list: [], error: null });
+      const [turns, setTurns] = useState({ status: 'idle', list: [], title: null, error: null });
       const [selected, setSelected] = useState(() => new Set());
       const [format, setFormat] = useState('md');
       const [includeReasoning, setIncludeReasoning] = useState(false);
@@ -1264,13 +1266,13 @@ ${fragment?.bodyHtml ?? ''}
 
       async function loadTurns(id) {
         const request = ++turnsRequest.current;
-        setTurns({ status: 'loading', list: [], error: null });
+        setTurns({ status: 'loading', list: [], title: null, error: null });
         setSelected(new Set());
         try {
           const value = await postJson(TURNS_PATH, { sessionId: id });
           if (request !== turnsRequest.current) return;
           const list = Array.isArray(value.turns) ? value.turns : [];
-          setTurns({ status: 'ready', list, error: null });
+          setTurns({ status: 'ready', list, title: typeof value.title === 'string' ? value.title : null, error: null });
           setSelected(new Set(list.map((turn) => turn.index)));
         } catch (caught) {
           if (request !== turnsRequest.current) return;
@@ -1283,8 +1285,13 @@ ${fragment?.bodyHtml ?? ''}
         setError(null);
         setNote(null);
         setTarget(sessionId);
-        if (sessions.status !== 'ready' || Date.now() - sessions.loadedAt > 30000) loadSessions();
         loadTurns(sessionId);
+      }
+
+      function ensureSessionsLoaded() {
+        if (sessions.status === 'loading') return;
+        if (sessions.status === 'ready' && Date.now() - sessions.loadedAt < 30000) return;
+        loadSessions();
       }
 
       function closeDialog() {
@@ -1387,8 +1394,11 @@ ${fragment?.bodyHtml ?? ''}
 
       const sessionOptions = (() => {
         const list = sessions.list.slice();
-        if (!list.some((item) => item.sessionId === sessionId)) {
-          list.unshift({ sessionId, title: null });
+        const index = list.findIndex((item) => item.sessionId === sessionId);
+        if (index < 0) {
+          list.unshift({ sessionId, title: turns.title });
+        } else if (!list[index].title && turns.title) {
+          list[index] = { ...list[index], title: turns.title };
         }
         return list;
       })();
@@ -1447,7 +1457,7 @@ ${fragment?.bodyHtml ?? ''}
         });
       }
 
-      const canExport = !busy && sessions.status === 'ready' && turns.status === 'ready' && selectedCount > 0;
+      const canExport = !busy && turns.status === 'ready' && selectedCount > 0;
 
       return jsxs('div', {
         className: 'dshChatExportControls',
@@ -1500,6 +1510,9 @@ ${fragment?.bodyHtml ?? ''}
                               value: target,
                               disabled: busy,
                               'aria-label': t('rowConversation'),
+                              onPointerEnter: ensureSessionsLoaded,
+                              onPointerDown: ensureSessionsLoaded,
+                              onFocus: ensureSessionsLoaded,
                               onChange: (event) => {
                                 const id = event.target.value;
                                 setTarget(id);
@@ -1507,7 +1520,7 @@ ${fragment?.bodyHtml ?? ''}
                               },
                               children: sessionOptions.map((item) => jsx('option', {
                                 value: item.sessionId,
-                                children: (item.title || t('unnamedConversation')) + ' · ' + shortId(item.sessionId),
+                                children: (item.title || (item.sessionId === sessionId ? t('currentConversation') : t('unnamedConversation'))) + ' · ' + shortId(item.sessionId),
                               }, item.sessionId)),
                             }),
                           }),

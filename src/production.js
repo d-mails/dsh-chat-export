@@ -376,7 +376,7 @@ export function createTurnsHandler({ readSession, listSessions, trustedHosts = [
     const sessionId = sessionIdOf(value);
     await assertVisible(listSessions, sessionId);
     const snapshot = canonicalSnapshot(sessionId, await readSession(sessionId));
-    const { entries } = extractConversation(snapshot.events, {
+    const { title, entries } = extractConversation(snapshot.events, {
       includeReasoning: false,
       includeTools: false,
       metadataOnly: true,
@@ -389,7 +389,7 @@ export function createTurnsHandler({ readSession, listSessions, trustedHosts = [
       hasReasoning: entry.hasReasoning === true,
       hasTools: entry.hasTools === true,
     }));
-    writeJson(response, 200, { turns });
+    writeJson(response, 200, { turns, title: title ?? null });
   }, admitRequest);
 }
 
