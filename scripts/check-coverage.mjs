@@ -4,10 +4,12 @@ const threshold = Number(process.argv[2] ?? '70');
 const result = spawnSync(process.execPath, [
   '--test',
   '--experimental-test-coverage',
+  '--test-coverage-exclude=vendor/**',
   'test/core.test.js',
   'test/client.test.js',
   'test/handlers.test.js',
   'test/features.test.js',
+  'test/math.test.js',
 ], { encoding: 'utf8' });
 
 if (result.stdout) process.stdout.write(result.stdout);
