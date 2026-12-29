@@ -5,6 +5,7 @@
 ### Changed
 
 - PDF wide display formulas no longer shrink to unreadable sizes: matrices over 36 columns are split into column groups, and long expressions are split at top-level operators; the remaining scale is capped at 0.6. HTML export keeps horizontal scrolling.
+- PDF image attachments are downscaled to at most 1400px (JPEG) for rasterization, and the KaTeX stylesheet is only included on pages that contain formulas, keeping each page image under Chromium's data-URL limit.
 
 ## 2.4.0 — 2026-12-29
 

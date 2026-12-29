@@ -970,6 +970,8 @@ export function renderHtmlFragment(entries, title, options = {}) {
     title: parts.documentTitle,
     bodyHtml: parts.hasContent ? parts.innerHtml : parts.emptyHtml,
     style: styleFor(parts.hasContent ? parts.innerHtml : parts.emptyHtml),
+    baseStyle: STYLE,
+    mathStyle: MATH_STYLE,
   };
 }
 

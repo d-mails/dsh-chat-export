@@ -926,6 +926,30 @@ ${fragment?.bodyHtml ?? ''}
       }
     }
 
+    async function downscaleImages(root) {
+      const images = Array.from(root.querySelectorAll?.('img') ?? []);
+      for (const image of images) {
+        const width = image.naturalWidth || 0;
+        const height = image.naturalHeight || 0;
+        if (width <= 0 || height <= 0) continue;
+        const scale = Math.min(1, 1400 / width, 1400 / height);
+        if (scale >= 1 && image.src.length <= 500000) continue;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const next = canvas.toDataURL('image/jpeg', 0.82);
+        await new Promise((resolve) => {
+          image.onload = resolve;
+          image.onerror = resolve;
+          image.src = next;
+        });
+      }
+    }
+
     function isImageUnit(node) {
       if (node.matches?.('img')) return true;
       return node.matches?.('p') === true
@@ -1072,6 +1096,7 @@ ${fragment?.bodyHtml ?? ''}
       try {
         if (typeof onProgress === 'function') onProgress(0);
         await waitForImages(source);
+        await downscaleImages(source);
         if (source.querySelector('.katex') !== null) {
           source.getBoundingClientRect();
           await waitForFonts(3000);
@@ -1143,7 +1168,8 @@ ${fragment?.bodyHtml ?? ''}
 
     async function buildPdfBlob(fragment, isCancelled = () => false, meta = {}, onProgress = null) {
       if (typeof onProgress === 'function') onProgress(0, t('pdfPhaseAnalyze'));
-      const css = cssForRaster(fragment.style);
+      const baseCss = cssForRaster(fragment.baseStyle ?? fragment.style);
+      const mathStyle = typeof fragment.mathStyle === 'string' ? fragment.mathStyle : '';
       const pages = await paginateFragment(fragment, (fraction) => {
         if (typeof onProgress === 'function') onProgress(0.4 * fraction, fraction === 0 ? t('pdfPhaseAnalyze') : t('pdfPhaseLayout'));
       });
@@ -1172,7 +1198,8 @@ ${fragment?.bodyHtml ?? ''}
       const total = pages.length;
       for (let index = 0; index < pages.length; index++) {
         if (isCancelled()) throw new Error('cancelled');
-        const sliceCanvas = await rasterPageHtml(pages[index], css);
+        const pageCss = pages[index].includes('class="katex') && mathStyle !== '' ? baseCss + '\n' + mathStyle : baseCss;
+        const sliceCanvas = await rasterPageHtml(pages[index], pageCss);
         const page = composePageCanvas(sliceCanvas, title, index + 1, total);
         jpegPages.push({
           bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),
