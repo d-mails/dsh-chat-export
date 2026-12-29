@@ -35,12 +35,12 @@ Export the current conversation or any historical session as **Markdown, HTML, o
 
 ## Features
 
-- **Any conversation**: click the export icon in the session header to open the dialog. It defaults to the current session, and you can switch to any other historical session from the dropdown.
+- **Any conversation**: click the export icon in the session header to open the dialog. It defaults to the current session, and you can switch to any other historical session from the dropdown; the conversation list loads only when the dropdown is opened, so the dialog opens faster.
 - **Three formats**: Markdown, a self-contained styled HTML page, and PDF generated in the browser (CJK-friendly, laid out for printing).
 - **Typeset math**: HTML and PDF render TeX formulas as real mathematics with bundled KaTeX, supporting `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and `math` code fences. The stylesheet and math fonts are embedded only when the document contains math, so formulas work offline and non-math exports keep their original size. Unsupported formulas keep their source without failing the export. Markdown export normalizes valid `\(…\)` / `\[…\]` to the more portable `$…$` / `$$…$$`; whether those display as math depends on the Markdown viewer.
 - **dsh-ui components as document elements**: DSH interactive components such as tables, charts, cards, steps, timelines, and diffs are rendered as real document elements in HTML and PDF. Unsupported types collapse into their raw JSON instead of being dropped.
-- **Print-ready PDF**: an optional cover page (title, short session ID, export time, turn count), plus a running header and page numbers on every page. Multiple images are arranged in a two-column grid, and long messages are paginated by paragraph without shrinking the whole message.
-- **Embedded images**: images from the conversation are embedded in HTML and PDF (up to 5 MB per image and 30 MB per export). Oversized images keep their name, dimensions, and other textual details.
+- **Print-ready PDF**: an optional cover page (title, short session ID, export time, turn count), plus a running header and page numbers on every page. Multiple images are arranged in a two-column grid, long messages are paginated by paragraph, tables split by row with repeated headers, code blocks split by line and lists split by item; the current phase and percentage are shown during export.
+- **Embedded images**: images from the conversation are embedded in HTML and PDF (up to 5 MB per image and 30 MB per export). Oversized images keep their name, dimensions, and other textual details. For PDF rasterization, images are downscaled to at most 1400px on the long edge; HTML keeps the originals.
 - **Thinking optional**: reasoning is skipped by default; enable “Include thinking” to export it as collapsible blocks.
 - **Tool calls optional**: tool calls and results are skipped by default; enable “Include tool calls” to keep each call’s arguments and result (long results are truncated).
 - **Intermediate assistant messages optional**: each turn exports only its final reply by default; enable “Include intermediate assistant messages” to keep every assistant step in the turn.
@@ -97,7 +97,7 @@ Requires Node.js ≥ 24.9. DSH is evolving quickly and plugin APIs may change. I
 - By default, only user messages and each turn’s final assistant reply are exported; intermediate assistant steps are available through “Include intermediate assistant messages”.
 - Image attachments are embedded as data URIs and limited to PNG/JPEG/WebP/GIF, up to 5 MB each and 30 MB per export. Other files and oversized images are shown as text labels (name, dimensions, byte size).
 - `dsh-ui` block types that cannot be rendered as document elements (Mermaid, SVG, 3D scenes, unknown types) collapse into their raw JSON.
-- Math is typeset locally with the KaTeX (MIT) copy bundled in the plugin; non-standard or unsupported TeX commands remain as authored. Markdown files are not rendered by the exporter and need a viewer with `$…$` / `$$…$$` math support. In PDF, formulas are part of the page images like all other text and are not selectable or searchable. A formula is capped at 20,000 characters and a message at 2,000 formulas; over-limit formulas stay as authored text. Wide display formulas scroll horizontally in HTML; in PDF, wide matrices are split by column into multiple lines, long expressions wrap at top-level operators, and any remaining scaling is capped at 0.6.
+- Math is typeset locally with the KaTeX (MIT) copy bundled in the plugin; non-standard or unsupported TeX commands remain as authored. Markdown files are not rendered by the exporter and need a viewer with `$…$` / `$$…$$` math support. In PDF, formulas are part of the page images like all other text and are not selectable or searchable. A formula is capped at 20,000 characters and a message at 2,000 formulas; over-limit formulas stay as authored text. Wide display formulas scroll horizontally in HTML; in PDF, wide matrices are balanced into column groups (with a single pair of delimiters), long expressions wrap at top-level operators, and any remaining scaling is capped at 0.6.
 - Deeply nested lists and some other advanced Markdown constructs may still be simplified.
 - The session list shows at most 300 sessions and excludes subagent sessions.
 - “Ignore questioner content” is a global toggle; it cannot be set per turn.
@@ -120,8 +120,14 @@ Export is fully local: the plugin makes no outbound internet requests, writes no
 Zero external runtime dependencies, pure ESM. Host code lives in `index.js` and `src/`; the browser half is `client.js`; the offline math stylesheet, fonts, and KaTeX runtime live in `vendor/katex/` (MIT).
 
 ```bash
-node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js test/math.test.js
+npm test          # includes vendor SHA-256 verification
+npm run coverage
 ```
+
+## Acknowledgements
+
+- Thanks to [@Alvin20350](https://github.com/Alvin20350) for contributing TeX math rendering in [PR #1](https://github.com/d-mails/dsh-chat-export/pull/1) (bundled KaTeX 0.18.7 with offline fonts).
+- KaTeX is MIT licensed; see [vendor/katex/LICENSE](vendor/katex/LICENSE).
 
 ## License
 

@@ -15,6 +15,7 @@
 - HTML and PDF exports now typeset TeX math with a bundled offline KaTeX 0.18.7 runtime (MIT): `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and `math` fenced blocks. KaTeX styles and all 20 WOFF2 math fonts are embedded only when a document contains math, so no CDN or network access is required and non-math exports stay the same size.
 - Math survives Markdown emphasis, links, HTML escaping, and PDF rasterization; code spans and ordinary code fences are never treated as math.
 - Markdown exports normalize valid DSH-style `\(…\)` to `$…$` and `\[…\]` to `$$…$$` for more portable rendering, while leaving existing dollar math, code, invalid TeX, and ambiguous word-adjacent delimiters untouched.
+- Thanks to [@Alvin20350](https://github.com/Alvin20350) for contributing the TeX math renderer in [#1](https://github.com/d-mails/dsh-chat-export/pull/1).
 - Opening the export dialog now loads only the current conversation's turns. The full conversation list loads when the conversation dropdown is hovered, focused, or clicked, so opening the dialog no longer blocks on the session list.
 - The conversation selector shows the current session's title while the full list is still loading, instead of showing “Untitled conversation”.
 - The export button is available as soon as the current conversation's turns are ready, even if the conversation list has not been loaded.

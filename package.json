@@ -1,7 +1,7 @@
 {
   "name": "dsh-chat-export-kit",
   "version": "2.4.1",
-  "description": "Export DeepSeek Harness conversations to Markdown, HTML or PDF with full dsh-ui rendering, print-ready pagination, embedded image attachments and sensitive-data masking. Pick any session, choose turns, ignore the questioner's messages, and optionally include thinking, tool calls and intermediate assistant steps.",
+  "description": "Export DeepSeek Harness conversations to Markdown, HTML or PDF with full dsh-ui rendering, TeX math typesetting, print-ready pagination, embedded image attachments and sensitive-data masking. Pick any session, choose turns, ignore the questioner's messages, and optionally include thinking, tool calls and intermediate assistant steps.",
   "license": "MIT",
   "author": "dsh-chat-export contributors",
   "type": "module",
@@ -44,7 +44,9 @@
     "conversation-export",
     "markdown",
     "html",
-    "pdf"
+    "pdf",
+    "katex",
+    "math"
   ],
   "repository": {
     "type": "git",
