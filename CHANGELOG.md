@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- HTML and PDF exports now typeset TeX math with a bundled offline KaTeX 0.18.7 runtime (MIT): `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and `math` fenced blocks. KaTeX styles and all 20 WOFF2 math fonts are embedded in the export stylesheet, so no CDN or network access is required.
+- Math survives Markdown emphasis, links, HTML escaping, and PDF rasterization; code spans and ordinary code fences are never treated as math.
+- Markdown exports normalize valid DSH-style `\(…\)` to `$…$` and `\[…\]` to `$$…$$` for more portable rendering, while leaving existing dollar math, code, invalid TeX, and ambiguous word-adjacent delimiters untouched.
+
+### Fixed
+
+- Exported HTML/PDF no longer shows raw `\[`, `\]`, `\(`, `\)`, or `$…$` TeX source when DSH itself displays the formula. Unsupported or malformed TeX degrades to the authored text without aborting the export.
+
 ## 2.3.0 — 2026-12-10
 
 ### Changed

@@ -6,7 +6,8 @@
  * the end of one message is closed so it cannot swallow later sections.
  */
 
-import { markdownToHtml } from './md-html.js';
+import { markdownToHtml, normalizeMarkdownMath } from './md-html.js';
+import { MATH_STYLE } from './math.js';
 
 const LABELS = {
   en: {
@@ -104,8 +105,8 @@ function escapeWrapperTags(markdown) {
 }
 
 function roleSection(roleLabel, message, lang) {
-  const readable = expandUiFences(message, lang)
-    .replace(/!\[([^\]]*)\]\(attachment:[^)\s]+\)/gu, (match, alt) => (alt !== '' ? `[Image: ${alt}]` : '[Image]'));
+  const readable = normalizeMarkdownMath(expandUiFences(message, lang)
+    .replace(/!\[([^\]]*)\]\(attachment:[^)\s]+\)/gu, (match, alt) => (alt !== '' ? `[Image: ${alt}]` : '[Image]')));
   return `> **${roleLabel}**\n\n${protectMarkdownFences(readable)}`;
 }
 
@@ -794,7 +795,7 @@ export function renderMarkdown(entries, title = null, options = {}) {
     const hasTools = (entry.tools ?? []).length > 0;
     if ((entry.humans?.length ?? 0) === 0 && entry.assistant === null && !entry.reasoning && !hasTools) continue;
     for (const human of entry.humans ?? []) sections.push(roleSection(L.human, human, options.lang));
-    if (entry.reasoning) sections.push(detailsSection(L.thinking, entry.reasoning));
+    if (entry.reasoning) sections.push(detailsSection(L.thinking, normalizeMarkdownMath(entry.reasoning)));
     for (const tool of entry.tools ?? []) sections.push(toolSection(tool, options.lang));
     const answers = assistantTexts(entry);
     if (answers.length > 0) for (const answer of answers) sections.push(roleSection(L.assistant, answer, options.lang));
@@ -832,6 +833,8 @@ body.dsh-export {
 .dsh-md li { margin: 3px 0; }
 .dsh-md blockquote { margin: 0 0 10px; padding: 6px 14px; border-left: 3px solid #d1d5db; color: #4b5563; background: #f9fafb; border-radius: 0 6px 6px 0; }
 .dsh-md a { color: #2563eb; }
+.dsh-md .katex-display { margin: 12px 0; padding: 2px 0; }
+.dsh-md .katex { font-size: 1.08em; }
 .dsh-md code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .9em; background: #f1f3f5; padding: 2px 5px; border-radius: 4px; }
 .dsh-md pre.dsh-code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0 0 10px; }
 .dsh-md pre.dsh-code code { background: transparent; color: inherit; padding: 0; font-size: 13px; white-space: pre; }
@@ -914,7 +917,7 @@ details.dsh-details[open] > summary { margin-bottom: 8px; }
   details.dsh-details, .dsh-ui-accordion { display: block; }
   .dsh-md pre.dsh-code code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
-`.trim();
+`.trim() + '\n' + MATH_STYLE;
 
 function htmlParts(entries, title, options = {}) {
   const L = labelsFor(options.lang);

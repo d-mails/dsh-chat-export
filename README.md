@@ -37,6 +37,7 @@
 
 - **任意会话都能导出**：点标题栏的导出图标打开弹窗，默认当前会话，也可以从下拉框切换到其他历史会话。
 - **三种格式**：Markdown、带样式的独立 HTML 页面，以及浏览器本地生成的 PDF（对中文友好，按打印版式排版）。
+- **数学公式正常排版**：HTML 和 PDF 会用内置的 KaTeX 把 TeX 公式排成真正的数学公式，支持 `$…$`、`\(…\)`、`$$…$$`、`\[…\]` 和 `math` 代码块；样式与数学字体已内嵌，离线打开也能显示。无法解析的公式会保留原文，不影响整篇导出。Markdown 导出会把有效的 `\(…\)` / `\[…\]` 规范为更通用的 `$…$` / `$$…$$`，显示效果取决于所用 Markdown 查看器是否启用数学公式支持。
 - **dsh-ui 组件按文档元素排版**：表格、图表、卡片、步骤、时间线、diff 等 DSH 交互组件在 HTML 和 PDF 里会按真实文档元素呈现；暂不支持的类型会折叠成原始 JSON，不会直接把内容丢掉。
 - **打印级 PDF**：可选封面（标题、会话短 ID、导出时间、回合数），每页带页眉和页码；多张图片会排成两列网格，长消息按段落分页，不会把整段缩得很小。
 - **图片直接内嵌**：会话里的图片会嵌入 HTML 和 PDF（单张 ≤5MB、单次导出总计 ≤30MB）；超限图片保留名称、尺寸等文字说明。
@@ -96,7 +97,8 @@ dsh plugin --profile web add ./dsh-chat-export
 - 默认只导出用户消息和每轮最终的助手回复；中间的助手步骤可以通过「包含中间助手消息」打开。
 - 图片附件以 data URI 内嵌，仅限 PNG/JPEG/WebP/GIF，单张 ≤5MB、单次导出 ≤30MB；其他文件或超限图片会显示为文字标签（名称、尺寸、字节数）。
 - 无法渲染成文档元素的 `dsh-ui` 类型（Mermaid、SVG、3D 场景、未知类型）会折叠成原始 JSON。
-- Markdown 转换不支持数学公式、复杂嵌套列表等高级语法。
+- 数学公式使用随插件内置的 KaTeX（MIT 许可）在本地排版；非标准或不受支持的 TeX 命令会保留原始写法。Markdown 文件本身不执行渲染，需要在支持 `$…$` / `$$…$$` 的查看器中打开；PDF 里的公式和文字一样是页面图片的一部分，不能选中或搜索。
+- 复杂嵌套列表等高级 Markdown 结构仍可能被简化。
 - 会话列表最多显示 300 个会话，不包含 subagent 子会话。
 - 「忽略提问内容」是全局开关，不能按回合单独设置。
 
@@ -115,10 +117,10 @@ dsh plugin --profile web add ./dsh-chat-export
 
 ## 开发
 
-零运行时依赖，纯 ESM。Host 端代码在 `index.js` 和 `src/`，浏览器端在 `client.js`。
+零外部运行时依赖，纯 ESM。Host 端代码在 `index.js` 和 `src/`，浏览器端在 `client.js`；离线公式排版所需的自带字体和 KaTeX 资源位于 `vendor/katex/`（MIT 许可）。
 
 ```bash
-node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js
+node --test test/core.test.js test/client.test.js test/handlers.test.js test/features.test.js test/math.test.js
 ```
 
 ## 许可
