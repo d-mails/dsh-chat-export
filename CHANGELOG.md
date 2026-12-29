@@ -1,30 +1,26 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 — 2026-12-29
 
 ### Added
 
-- HTML and PDF exports now typeset TeX math with a bundled offline KaTeX 0.18.7 runtime (MIT): `$…# Changelog
-
-, `\(…\)`, `$…$`, `\[…\]`, and `math` fenced blocks. KaTeX styles and all 20 WOFF2 math fonts are embedded in the export stylesheet, so no CDN or network access is required.
+- HTML and PDF exports now typeset TeX math with a bundled offline KaTeX 0.18.7 runtime (MIT): `$…$`, `\(…\)`, `$$…$$`, `\[…\]`, and `math` fenced blocks. KaTeX styles and all 20 WOFF2 math fonts are embedded only when a document contains math, so no CDN or network access is required and non-math exports stay the same size.
 - Math survives Markdown emphasis, links, HTML escaping, and PDF rasterization; code spans and ordinary code fences are never treated as math.
-- Markdown exports normalize valid DSH-style `\(…\)` to `$…# Changelog
-
- and `\[…\]` to `$…$` for more portable rendering, while leaving existing dollar math, code, invalid TeX, and ambiguous word-adjacent delimiters untouched.
-
-### Fixed
-
-- Exported HTML/PDF no longer shows raw `\[`, `\]`, `\(`, `\)`, or `$…# Changelog
-
- TeX source when DSH itself displays the formula. Unsupported or malformed TeX degrades to the authored text without aborting the export.
-
-## 2.3.1 — 2026-12-10
-
-### Changed
-
+- Markdown exports normalize valid DSH-style `\(…\)` to `$…$` and `\[…\]` to `$$…$$` for more portable rendering, while leaving existing dollar math, code, invalid TeX, and ambiguous word-adjacent delimiters untouched.
 - Opening the export dialog now loads only the current conversation's turns. The full conversation list loads when the conversation dropdown is hovered, focused, or clicked, so opening the dialog no longer blocks on the session list.
 - The conversation selector shows the current session's title while the full list is still loading, instead of showing “Untitled conversation”.
 - The export button is available as soon as the current conversation's turns are ready, even if the conversation list has not been loaded.
+
+### Changed
+
+- PDF pagination waits for embedded fonts (`document.fonts.ready`, 3s timeout) before measuring and rendering pages, so KaTeX formulas keep their intended metrics.
+- Wide display formulas scroll horizontally in HTML and are scaled to the page width in PDF.
+- TeX formulas are capped at 20,000 characters, 1,000 macro expansions, and 2,000 formulas per message; over-limit formulas stay as authored text.
+- Vendored KaTeX files are checked with SHA-256 in `npm test` and coverage runs.
+
+### Fixed
+
+- Exported HTML/PDF no longer shows raw `\[`, `\]`, `\(`, `\)`, or `$…$` TeX source when DSH itself displays the formula. Unsupported or malformed TeX degrades to the authored text without aborting the export.
 
 ## 2.3.0 — 2026-12-10
 

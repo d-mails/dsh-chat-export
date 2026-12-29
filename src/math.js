@@ -12,6 +12,8 @@ import { readFileSync } from 'node:fs';
 import katex from '../vendor/katex/katex.mjs';
 
 const KATEX_CSS = readFileSync(new URL('../vendor/katex/katex.woff2.css', import.meta.url), 'utf8');
+export const MAX_TEX_LENGTH = 20000;
+export const MAX_MACRO_EXPANSIONS = 1000;
 
 /**
  * Typeset one TeX formula to KaTeX's accessible HTML + MathML markup.
@@ -20,13 +22,14 @@ const KATEX_CSS = readFileSync(new URL('../vendor/katex/katex.woff2.css', import
  * @returns {string|null} Safe rendered markup, or null when KaTeX cannot parse it.
  */
 export function renderTexToHtml(source, displayMode = false) {
-  if (typeof source !== 'string' || source.trim() === '') return null;
+  if (typeof source !== 'string' || source.trim() === '' || source.length > MAX_TEX_LENGTH) return null;
   try {
     return katex.renderToString(source, {
       displayMode,
       throwOnError: true,
       strict: 'ignore',
       trust: false,
+      maxExpand: MAX_MACRO_EXPANSIONS,
       output: 'htmlAndMathml',
     });
   } catch {

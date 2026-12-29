@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markdownToHtml, normalizeMarkdownMath } from '../src/md-html.js';
-import { renderHtmlFragment, renderMarkdown, HTML_STYLE } from '../src/render.js';
+import { MAX_FORMULAS_PER_MESSAGE, markdownToHtml, normalizeMarkdownMath } from '../src/md-html.js';
+import { MAX_TEX_LENGTH } from '../src/math.js';
+import { renderHtmlDocument, renderHtmlFragment, renderMarkdown, HTML_STYLE } from '../src/render.js';
 
 function count(html, marker) {
   return html.split(marker).length - 1;
@@ -167,4 +168,36 @@ test('Markdown export renders the reported formula with standard delimiters whil
   const html = renderHtmlFragment(entries, '模型', { lang: 'zh' });
   assert.equal(count(html.bodyHtml, 'class="katex-display"'), 1);
   assert.equal(count(html.bodyHtml, 'class="katex"'), 2);
+});
+
+test('math styles are embedded only when the document contains math', () => {
+  const entries = [{ turn: 1, humans: [], assistant: 'plain text', reasoning: null, tools: [] }];
+  const plain = renderHtmlFragment(entries, 'T');
+  assert.ok(!plain.style.includes('@font-face'));
+  assert.ok(!renderHtmlDocument(entries, 'T').includes('@font-face'));
+  assert.ok(plain.style.includes('overflow-x: auto'));
+  const mathEntries = [{ turn: 1, humans: [], assistant: '$x$', reasoning: null, tools: [] }];
+  assert.equal(count(renderHtmlFragment(mathEntries, 'T').style, '@font-face'), 20);
+  assert.equal(count(renderHtmlDocument(mathEntries, 'T'), '@font-face'), 20);
+});
+
+test('oversized TeX falls back to authored text', () => {
+  const source = '$' + 'x'.repeat(MAX_TEX_LENGTH + 1) + '$';
+  const html = markdownToHtml(source);
+  assert.ok(!html.includes('class="katex"'));
+  assert.ok(html.includes('$'));
+});
+
+test('recursive macro expansion is capped', () => {
+  const html = markdownToHtml('$\\def\\a{\\a\\a}\\a$');
+  assert.ok(!html.includes('class="katex"'));
+  assert.ok(html.includes('\\def'));
+});
+
+test('a message is limited to MAX_FORMULAS_PER_MESSAGE formulas', () => {
+  const source = Array.from({ length: MAX_FORMULAS_PER_MESSAGE + 1 }, () => '$x$').join(' ');
+  const html = markdownToHtml(source);
+  assert.equal(count(html, 'class="katex"'), MAX_FORMULAS_PER_MESSAGE);
+  assert.ok(html.includes('$x$'));
+  assert.equal(count(markdownToHtml('$y$'), 'class="katex"'), 1);
 });

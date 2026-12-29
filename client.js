@@ -427,6 +427,7 @@ ${fragment?.bodyHtml ?? ''}
         + '\n.dsh-export img{max-width:100%;max-height:' + Math.round(PAGE_BODY_H - 24) + 'px;width:auto;height:auto}'
         + '\n.dsh-img-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}'
         + '\n.dsh-img-grid img{width:100%;height:auto;max-height:' + Math.round((PAGE_BODY_H - 64) / 2) + 'px;object-fit:contain}'
+        + '\n.dsh-export .dsh-md .katex-display{overflow:visible;max-width:none}'
         + '\n.dsh-md pre.dsh-code code{white-space:pre-wrap;overflow-wrap:anywhere}';
     }
 
@@ -887,6 +888,42 @@ ${fragment?.bodyHtml ?? ''}
       })));
     }
 
+    function waitForFonts(timeoutMs = 3000) {
+      if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.ready?.then !== 'function') {
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        Promise.resolve(document.fonts.ready).then(finish, finish);
+      });
+    }
+
+    function fitWideMath(page) {
+      const doc = page.querySelector('.dsh-export-doc');
+      if (doc === null) return;
+      const width = doc.clientWidth;
+      if (!width) return;
+      for (const math of doc.querySelectorAll('.katex-display')) {
+        const scrollWidth = math.scrollWidth;
+        if (scrollWidth <= width + 1) continue;
+        const scale = width / scrollWidth;
+        if (typeof math.style.zoom === 'string') {
+          math.style.zoom = String(scale);
+        } else {
+          math.style.transformOrigin = 'left top';
+          math.style.transform = `scale(${scale})`;
+          math.style.width = `${100 / scale}%`;
+        }
+      }
+    }
+
     function isImageUnit(node) {
       if (node.matches?.('img')) return true;
       return node.matches?.('p') === true
@@ -1033,6 +1070,10 @@ ${fragment?.bodyHtml ?? ''}
       try {
         if (typeof onProgress === 'function') onProgress(0);
         await waitForImages(source);
+        if (source.querySelector('.katex') !== null) {
+          source.getBoundingClientRect();
+          await waitForFonts(3000);
+        }
         const sourceDoc = source.querySelector('.dsh-export-doc') ?? source;
         const rootBlocks = Array.from(sourceDoc.children).map((block) => block.cloneNode(true));
         const available = PAGE_BODY_H - 64;
@@ -1049,6 +1090,7 @@ ${fragment?.bodyHtml ?? ''}
           if (height <= available) return;
           current.doc.removeChild(node);
           if (current.doc.children.length > 0) {
+            fitWideMath(current.page);
             pages.push(current.page.outerHTML);
             current = createPageElement();
             host.appendChild(current.page);
@@ -1076,6 +1118,7 @@ ${fragment?.bodyHtml ?? ''}
         };
         for (const block of rootBlocks) await placeBlock(block);
         if (current.doc.children.length > 0) {
+          fitWideMath(current.page);
           pages.push(current.page.outerHTML);
         }
         return pages;
@@ -1085,6 +1128,7 @@ ${fragment?.bodyHtml ?? ''}
     }
 
     async function rasterPageHtml(pageHtml, css) {
+      await waitForFonts(3000);
       const inner =
         '<div xmlns="http://www.w3.org/1999/xhtml">' +
         '<style>' + css + '</style>' +

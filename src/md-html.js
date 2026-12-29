@@ -9,6 +9,8 @@
 
 import { renderTexToHtml } from './math.js';
 
+export const MAX_FORMULAS_PER_MESSAGE = 2000;
+
 function escapeHtml(value) {
   return String(value)
     .replace(/&/gu, '&amp;')
@@ -200,7 +202,7 @@ function protectInlineMath(text, stash, wholeBlock) {
   return copied === 0 ? text : output + text.slice(copied);
 }
 
-function inline(raw, lang = 'en', wholeBlock = false) {
+function inline(raw, lang = 'en', wholeBlock = false, mathBudget = null) {
   if (raw === '') return '';
   const stored = [];
   const renderedMath = [];
@@ -218,8 +220,10 @@ function inline(raw, lang = 'en', wholeBlock = false) {
   // Math next: its TeX may contain characters that mean something to Markdown
   // (underscores, asterisks, brackets, pipes), so hide it from every later rule.
   text = protectInlineMath(text, (source, displayMode) => {
+    if (mathBudget !== null && mathBudget.remaining <= 0) return null;
     const html = renderTexToHtml(source, displayMode);
     if (html === null) return null;
+    if (mathBudget !== null) mathBudget.remaining -= 1;
     renderedMath.push(html);
     return `\u0002M${renderedMath.length - 1}\u0003`;
   }, wholeBlock);
@@ -232,7 +236,7 @@ function inline(raw, lang = 'en', wholeBlock = false) {
   text = text.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))*)(?:\s+"[^"]*")?\)/gu, (match, label, url) => {
     const href = safeUrl(url);
     if (href === null) return stash(escapeHtml(label));
-    return stash(`<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${inline(label, lang)}</a>`);
+    return stash(`<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${inline(label, lang, false, mathBudget)}</a>`);
   });
 
   // Bare autolinks. Stash them before general text escaping so the URL is
@@ -411,15 +415,17 @@ function startsBlock(line, next) {
   return false;
 }
 
-export function markdownToHtml(raw, lang = 'en') {
+export function markdownToHtml(raw, lang = 'en', mathBudget = null) {
   if (typeof raw !== 'string' || raw === '') return '';
+  const budget = mathBudget ?? { remaining: MAX_FORMULAS_PER_MESSAGE };
   const lines = raw.replace(/\r\n?/gu, '\n').split('\n');
   const out = [];
   const displayMath = new Map();
   const displayMathAt = (lineIndex) => {
     if (displayMath.has(lineIndex)) return displayMath.get(lineIndex);
     const parsed = readDisplayMath(lines, lineIndex);
-    const html = parsed === null ? null : renderTexToHtml(parsed.source, true);
+    const html = parsed === null || budget.remaining <= 0 ? null : renderTexToHtml(parsed.source, true);
+    if (html !== null) budget.remaining -= 1;
     const value = html === null ? null : { ...parsed, html };
     displayMath.set(lineIndex, value);
     return value;
@@ -450,9 +456,10 @@ export function markdownToHtml(raw, lang = 'en') {
       }
       if (i < lines.length) i++; // closing fence
       const language = fence.info.split(/\s+/u)[0];
-      if (language.toLowerCase() === 'math') {
+      if (language.toLowerCase() === 'math' && budget.remaining > 0) {
         const html = renderTexToHtml(body.join('\n'), true);
         if (html !== null) {
+          budget.remaining -= 1;
           out.push(html);
           continue;
         }
@@ -465,7 +472,7 @@ export function markdownToHtml(raw, lang = 'en') {
     const heading = HEADING.exec(line);
     if (heading !== null) {
       const level = heading[1].length;
-      out.push(`<h${level}>${inline(heading[2], lang, true)}</h${level}>`);
+      out.push(`<h${level}>${inline(heading[2], lang, true, budget)}</h${level}>`);
       i++;
       continue;
     }
@@ -482,7 +489,7 @@ export function markdownToHtml(raw, lang = 'en') {
         body.push(lines[i].replace(BLOCKQUOTE, ''));
         i++;
       }
-      out.push(`<blockquote>${markdownToHtml(body.join('\n'), lang)}</blockquote>`);
+      out.push(`<blockquote>${markdownToHtml(body.join('\n'), lang, budget)}</blockquote>`);
       continue;
     }
 
@@ -498,7 +505,7 @@ export function markdownToHtml(raw, lang = 'en') {
       const cell = (tag, value, index) => {
         const a = align[index];
         const style = a ? ` style="text-align:${a}"` : '';
-        return `<${tag}${style}>${inline(value ?? '', lang)}</${tag}>`;
+        return `<${tag}${style}>${inline(value ?? '', lang, false, budget)}</${tag}>`;
       };
       const head = `<thead><tr>${header.map((value, index) => cell('th', value, index)).join('')}</tr></thead>`;
       const body = rows.map((row) => `<tr>${header.map((_value, index) => cell('td', row[index] ?? '', index)).join('')}</tr>`).join('');
@@ -526,7 +533,7 @@ export function markdownToHtml(raw, lang = 'en') {
         break;
       }
       const tag = ordered ? 'ol' : 'ul';
-      out.push(`<${tag}>${items.map((value) => `<li>${inline(value, lang, true)}</li>`).join('')}</${tag}>`);
+      out.push(`<${tag}>${items.map((value) => `<li>${inline(value, lang, true, budget)}</li>`).join('')}</${tag}>`);
       continue;
     }
 
@@ -538,7 +545,7 @@ export function markdownToHtml(raw, lang = 'en') {
       paragraph.push(lines[i]);
       i++;
     }
-    out.push(`<p>${inline(paragraph.join('\n'), lang, true)}</p>`);
+    out.push(`<p>${inline(paragraph.join('\n'), lang, true, budget)}</p>`);
   }
 
   return out.join('\n');

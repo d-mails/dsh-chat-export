@@ -833,7 +833,7 @@ body.dsh-export {
 .dsh-md li { margin: 3px 0; }
 .dsh-md blockquote { margin: 0 0 10px; padding: 6px 14px; border-left: 3px solid #d1d5db; color: #4b5563; background: #f9fafb; border-radius: 0 6px 6px 0; }
 .dsh-md a { color: #2563eb; }
-.dsh-md .katex-display { margin: 12px 0; padding: 2px 0; }
+.dsh-md .katex-display { margin: 12px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 .dsh-md .katex { font-size: 1.08em; }
 .dsh-md code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .9em; background: #f1f3f5; padding: 2px 5px; border-radius: 4px; }
 .dsh-md pre.dsh-code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0 0 10px; }
@@ -917,7 +917,11 @@ details.dsh-details[open] > summary { margin-bottom: 8px; }
   details.dsh-details, .dsh-ui-accordion { display: block; }
   .dsh-md pre.dsh-code code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
-`.trim() + '\n' + MATH_STYLE;
+`.trim();
+
+function styleFor(html) {
+  return html.includes('class="katex') ? `${STYLE}\n${MATH_STYLE}` : STYLE;
+}
 
 function htmlParts(entries, title, options = {}) {
   const L = labelsFor(options.lang);
@@ -965,7 +969,7 @@ export function renderHtmlFragment(entries, title, options = {}) {
   return {
     title: parts.documentTitle,
     bodyHtml: parts.hasContent ? parts.innerHtml : parts.emptyHtml,
-    style: STYLE,
+    style: styleFor(parts.hasContent ? parts.innerHtml : parts.emptyHtml),
   };
 }
 
@@ -981,7 +985,7 @@ export function renderHtmlDocument(entries, title, options = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeInline(parts.documentTitle)}</title>
 <style>
-${STYLE}
+${styleFor(inner)}
 </style>
 </head>
 <body class="dsh-export">
@@ -991,4 +995,4 @@ ${inner}
 `;
 }
 
-export { STYLE as HTML_STYLE };
+export const HTML_STYLE = STYLE + '\n' + MATH_STYLE;
