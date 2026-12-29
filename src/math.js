@@ -41,7 +41,7 @@ export function renderTexToHtml(source, displayMode = false) {
 export const MATH_STYLE = KATEX_CSS;
 
 const MATRIX_ENVIRONMENTS = ['pmatrix', 'bmatrix', 'Bmatrix', 'vmatrix', 'Vmatrix', 'matrix', 'smallmatrix'];
-const MAX_MATRIX_COLUMNS = 24;
+const MAX_MATRIX_COLUMNS = 20;
 const MAX_EXPRESSION_CHARS = 90;
 
 function splitTopLevel(text, separator) {
@@ -75,6 +75,13 @@ function splitTopLevel(text, separator) {
 }
 
 function splitMatrixSource(source) {
+  const delimiters = {
+    pmatrix: ['(', ')'],
+    bmatrix: ['[', ']'],
+    Bmatrix: ['\\{', '\\}'],
+    vmatrix: ['|', '|'],
+    Vmatrix: ['\\|', '\\|'],
+  };
   for (const env of MATRIX_ENVIRONMENTS) {
     const begin = '\\begin{' + env + '}';
     const start = source.indexOf(begin);
@@ -88,18 +95,29 @@ function splitMatrixSource(source) {
     const cells = rows.map((row) => splitTopLevel(row, '&'));
     const columns = Math.max(...cells.map((row) => row.length));
     if (columns <= MAX_MATRIX_COLUMNS) return null;
-    const chunks = [];
-    for (let c = 0; c < columns; c += MAX_MATRIX_COLUMNS) {
-      const chunkRows = cells.map((row) => row.slice(c, c + MAX_MATRIX_COLUMNS).join(' & '));
-      chunks.push('\\begin{' + env + '}' + chunkRows.join(' \\\\ ') + '\\end{' + env + '}');
+    const count = Math.ceil(columns / MAX_MATRIX_COLUMNS);
+    const perChunk = Math.ceil(columns / count);
+    const parts = [];
+    for (let c = 0; c < columns; c += perChunk) {
+      const chunkRows = cells.map((row) => row.slice(c, c + perChunk).join(' & '));
+      const body = chunkRows.join(' \\\\ ');
+      const isFirst = c === 0;
+      const isLast = c + perChunk >= columns;
+      const pair = delimiters[env];
+      if (pair === undefined) {
+        parts.push('\\begin{' + env + '}' + body + '\\end{' + env + '}');
+      } else {
+        const left = isFirst ? '\\left' + pair[0] : '\\left.';
+        const right = isLast ? '\\right' + pair[1] : '\\right.';
+        parts.push(left + '\\begin{matrix}' + body + '\\end{matrix}' + right);
+      }
     }
     const prefix = source.slice(0, start);
     const suffix = source.slice(end + endToken.length);
-    return chunks.map((chunk, i) => (i === 0 ? prefix : '') + chunk + (i === chunks.length - 1 ? suffix : ''));
+    return parts.map((part, i) => (i === 0 ? prefix : '') + part + (i === parts.length - 1 ? suffix : ''));
   }
   return null;
 }
-
 function splitExpressionSource(source) {
   if (source.length <= MAX_EXPRESSION_CHARS || source.includes('\\begin{')) return null;
   const parts = [];
@@ -145,5 +163,5 @@ export function renderDisplayTexToHtml(source, pdfLayout = false) {
   if (pieces === null || pieces.length <= 1) return renderTexToHtml(source, true);
   const rendered = pieces.map((piece) => renderTexToHtml(piece, true));
   if (rendered.some((html) => html === null)) return renderTexToHtml(source, true);
-  return rendered.join('\n');
+  return rendered.map((html) => '<div class="dsh-math-split">' + html + '</div>').join('\n');
 }

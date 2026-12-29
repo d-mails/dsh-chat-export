@@ -834,6 +834,8 @@ body.dsh-export {
 .dsh-md blockquote { margin: 0 0 10px; padding: 6px 14px; border-left: 3px solid #d1d5db; color: #4b5563; background: #f9fafb; border-radius: 0 6px 6px 0; }
 .dsh-md a { color: #2563eb; }
 .dsh-md .katex-display { margin: 12px 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+.dsh-math-split { font-size: 0.70em; }
+.dsh-math-split .katex-display { margin: 8px 0; }
 .dsh-md .katex { font-size: 1.08em; }
 .dsh-md code { font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: .9em; background: #f1f3f5; padding: 2px 5px; border-radius: 4px; }
 .dsh-md pre.dsh-code { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 0 0 10px; }
