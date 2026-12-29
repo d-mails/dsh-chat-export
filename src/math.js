@@ -3,7 +3,7 @@
  *
  * Exports are rendered by the host and opened on machines that may be offline,
  * so the renderer and its fonts are vendored rather than fetched from a CDN.
- * KaTeX is called with `trust: false`; authored TeX can never inject markup or
+ * KaTeX is called with \`trust: false\`; authored TeX can never inject markup or
  * request remote resources. Invalid TeX returns null so callers can preserve
  * the original text instead of failing the whole export.
  */
@@ -40,9 +40,8 @@ export function renderTexToHtml(source, displayMode = false) {
 
 export const MATH_STYLE = KATEX_CSS;
 
-
 const MATRIX_ENVIRONMENTS = ['pmatrix', 'bmatrix', 'Bmatrix', 'vmatrix', 'Vmatrix', 'matrix', 'smallmatrix'];
-const MAX_MATRIX_COLUMNS = 36;
+const MAX_MATRIX_COLUMNS = 24;
 const MAX_EXPRESSION_CHARS = 90;
 
 function splitTopLevel(text, separator) {
@@ -55,7 +54,7 @@ function splitTopLevel(text, separator) {
     if (ch === '\\') {
       if (text.startsWith('\\begin{', i)) env++;
       else if (text.startsWith('\\end{', i)) env = Math.max(0, env - 1);
-      if (separator === '\\' && text[i + 1] === '\\' && brace === 0 && env === 0) {
+      if (separator === '\\\\' && text[i + 1] === '\\' && brace === 0 && env === 0) {
         parts.push(text.slice(start, i));
         start = i + 2;
         i++;
@@ -84,7 +83,7 @@ function splitMatrixSource(source) {
     const end = source.indexOf(endToken, start + begin.length);
     if (end < 0) continue;
     const body = source.slice(start + begin.length, end);
-    const rows = splitTopLevel(body, '\\');
+    const rows = splitTopLevel(body, '\\\\');
     if (rows.length === 0) return null;
     const cells = rows.map((row) => splitTopLevel(row, '&'));
     const columns = Math.max(...cells.map((row) => row.length));
@@ -92,7 +91,7 @@ function splitMatrixSource(source) {
     const chunks = [];
     for (let c = 0; c < columns; c += MAX_MATRIX_COLUMNS) {
       const chunkRows = cells.map((row) => row.slice(c, c + MAX_MATRIX_COLUMNS).join(' & '));
-      chunks.push('\\begin{' + env + '}' + chunkRows.join(' \\ ') + '\\end{' + env + '}');
+      chunks.push('\\begin{' + env + '}' + chunkRows.join(' \\\\ ') + '\\end{' + env + '}');
     }
     const prefix = source.slice(0, start);
     const suffix = source.slice(end + endToken.length);

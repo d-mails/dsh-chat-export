@@ -4,7 +4,7 @@
 
 ### Changed
 
-- PDF wide display formulas no longer shrink to unreadable sizes: matrices over 36 columns are split into column groups, and long expressions are split at top-level operators; the remaining scale is capped at 0.6. HTML export keeps horizontal scrolling.
+- PDF wide display formulas no longer shrink to unreadable sizes: matrices over 24 columns are split into column groups, and long expressions are split at top-level operators; the remaining scale is capped at 0.6. HTML export keeps horizontal scrolling.
 - Fixed PDF rasterization failing with “PDF rendering failed” on pages whose DOM serialization produced HTML `&nbsp;` entities (for example KaTeX output), which are invalid in the SVG XML used for rasterization; `xhtmlBody` now converts them to `&#160;`.
 - PDF image attachments are downscaled to at most 1400px (JPEG) for rasterization, and the KaTeX stylesheet is only included on pages that contain formulas, keeping each page image under Chromium's data-URL limit.
 

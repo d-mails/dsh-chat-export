@@ -209,7 +209,7 @@ test('PDF layout splits wide matrices while HTML keeps one display', () => {
   const entries = [{ turn: 1, humans: [], assistant: source, reasoning: null, tools: [] }];
   const fragment = renderHtmlFragment(entries, 'T');
   const document = renderHtmlDocument(entries, 'T');
-  assert.equal(count(fragment.bodyHtml, 'class="katex-display"'), 3);
+  assert.equal(count(fragment.bodyHtml, 'class="katex-display"'), 4);
   assert.equal(count(document, 'class="katex-display"'), 1);
 });
 

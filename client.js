@@ -911,22 +911,22 @@ ${fragment?.bodyHtml ?? ''}
       if (doc === null) return;
       const width = doc.clientWidth;
       if (!width) return;
-      for (const math of doc.querySelectorAll('.katex-display')) {
+      for (const math of Array.from(doc.querySelectorAll('.katex-display'))) {
         const scrollWidth = math.scrollWidth;
         if (scrollWidth <= width + 1) continue;
-        const rawScale = width / scrollWidth;
-        const scale = Math.max(0.6, rawScale);
+        const scale = Math.max(0.6, width / scrollWidth);
         if (scale >= 0.999) continue;
-        if (typeof math.style.zoom === 'string') {
-          math.style.zoom = String(scale);
-        } else {
-          math.style.transformOrigin = 'left top';
-          math.style.transform = `scale(${scale})`;
-          math.style.width = `${100 / scale}%`;
-        }
+        const height = math.getBoundingClientRect().height;
+        const wrapper = document.createElement('span');
+        wrapper.style.cssText = 'display:block;width:100%;height:' + Math.ceil(height * scale) + 'px;overflow:hidden';
+        math.parentNode.insertBefore(wrapper, math);
+        wrapper.appendChild(math);
+        math.style.transformOrigin = 'top left';
+        math.style.transform = 'scale(' + scale + ')';
+        math.style.width = (100 / scale) + '%';
+        math.style.margin = '0';
       }
     }
-
     async function downscaleImages(root) {
       const images = Array.from(root.querySelectorAll?.('img') ?? []);
       for (const image of images) {
