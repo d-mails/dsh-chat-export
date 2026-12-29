@@ -913,7 +913,9 @@ ${fragment?.bodyHtml ?? ''}
       for (const math of doc.querySelectorAll('.katex-display')) {
         const scrollWidth = math.scrollWidth;
         if (scrollWidth <= width + 1) continue;
-        const scale = width / scrollWidth;
+        const rawScale = width / scrollWidth;
+        const scale = Math.max(0.6, rawScale);
+        if (scale >= 0.999) continue;
         if (typeof math.style.zoom === 'string') {
           math.style.zoom = String(scale);
         } else {

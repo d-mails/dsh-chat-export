@@ -7,7 +7,7 @@
  * locally with KaTeX. Raw HTML in the source is escaped, never trusted.
  */
 
-import { renderTexToHtml } from './math.js';
+import { renderDisplayTexToHtml, renderTexToHtml } from './math.js';
 
 export const MAX_FORMULAS_PER_MESSAGE = 2000;
 
@@ -415,7 +415,7 @@ function startsBlock(line, next) {
   return false;
 }
 
-export function markdownToHtml(raw, lang = 'en', mathBudget = null) {
+export function markdownToHtml(raw, lang = 'en', mathBudget = null, options = {}) {
   if (typeof raw !== 'string' || raw === '') return '';
   const budget = mathBudget ?? { remaining: MAX_FORMULAS_PER_MESSAGE };
   const lines = raw.replace(/\r\n?/gu, '\n').split('\n');
@@ -424,7 +424,7 @@ export function markdownToHtml(raw, lang = 'en', mathBudget = null) {
   const displayMathAt = (lineIndex) => {
     if (displayMath.has(lineIndex)) return displayMath.get(lineIndex);
     const parsed = readDisplayMath(lines, lineIndex);
-    const html = parsed === null || budget.remaining <= 0 ? null : renderTexToHtml(parsed.source, true);
+    const html = parsed === null || budget.remaining <= 0 ? null : renderDisplayTexToHtml(parsed.source, options?.pdfLayout === true);
     if (html !== null) budget.remaining -= 1;
     const value = html === null ? null : { ...parsed, html };
     displayMath.set(lineIndex, value);
@@ -457,7 +457,7 @@ export function markdownToHtml(raw, lang = 'en', mathBudget = null) {
       if (i < lines.length) i++; // closing fence
       const language = fence.info.split(/\s+/u)[0];
       if (language.toLowerCase() === 'math' && budget.remaining > 0) {
-        const html = renderTexToHtml(body.join('\n'), true);
+        const html = renderDisplayTexToHtml(body.join('\n'), options?.pdfLayout === true);
         if (html !== null) {
           budget.remaining -= 1;
           out.push(html);
@@ -489,7 +489,7 @@ export function markdownToHtml(raw, lang = 'en', mathBudget = null) {
         body.push(lines[i].replace(BLOCKQUOTE, ''));
         i++;
       }
-      out.push(`<blockquote>${markdownToHtml(body.join('\n'), lang, budget)}</blockquote>`);
+      out.push(`<blockquote>${markdownToHtml(body.join('\n'), lang, budget, options)}</blockquote>`);
       continue;
     }
 

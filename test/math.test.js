@@ -201,3 +201,21 @@ test('a message is limited to MAX_FORMULAS_PER_MESSAGE formulas', () => {
   assert.ok(html.includes('$x$'));
   assert.equal(count(markdownToHtml('$y$'), 'class="katex"'), 1);
 });
+
+test('PDF layout splits wide matrices while HTML keeps one display', () => {
+  const cols = 84;
+  const row = (r) => Array.from({ length: cols }, (_, i) => 'a_{' + r + ',' + (i + 1) + '}').join(' & ');
+  const source = '$$\n\\begin{pmatrix}\n' + row(1) + ' \\\\\n' + row(2) + '\n\\end{pmatrix}\n$$';
+  const entries = [{ turn: 1, humans: [], assistant: source, reasoning: null, tools: [] }];
+  const fragment = renderHtmlFragment(entries, 'T');
+  const document = renderHtmlDocument(entries, 'T');
+  assert.equal(count(fragment.bodyHtml, 'class="katex-display"'), 3);
+  assert.equal(count(document, 'class="katex-display"'), 1);
+});
+
+test('PDF layout splits a long display expression at top-level operators', () => {
+  const source = '$$' + Array.from({ length: 30 }, (_, i) => 'term_' + i).join(' + ') + '$$';
+  const entries = [{ turn: 1, humans: [], assistant: source, reasoning: null, tools: [] }];
+  assert.ok(count(renderHtmlFragment(entries, 'T').bodyHtml, 'class="katex-display"') > 1);
+  assert.equal(count(renderHtmlDocument(entries, 'T'), 'class="katex-display"'), 1);
+});

@@ -643,13 +643,13 @@ function stashAttachmentImages(text, options) {
 }
 
 function renderRichHtmlSource(text, lang, options) {
-  if (!text.includes('```dsh-ui')) return markdownToHtml(text, lang);
+  if (!text.includes('```dsh-ui')) return markdownToHtml(text, lang, null, options);
   const lines = text.split(/\r?\n/u);
   const out = [];
   let buffer = [];
   const flush = () => {
     if (buffer.length === 0) return;
-    out.push(markdownToHtml(buffer.join('\n'), lang));
+    out.push(markdownToHtml(buffer.join('\n'), lang, null, options));
     buffer = [];
   };
   let outer = null;
@@ -935,7 +935,7 @@ function htmlParts(entries, title, options = {}) {
       body.push(`<article class="dsh-msg dsh-msg-human"><div class="dsh-role">${L.human}</div><div class="dsh-md">${renderRichHtml(human, options.lang, options)}</div></article>`);
     }
     if (entry.reasoning) {
-      body.push(`<details class="dsh-details"${detailsOpen}><summary>${L.thinking}</summary><div class="dsh-md">${markdownToHtml(entry.reasoning, options.lang)}</div></details>`);
+      body.push(`<details class="dsh-details"${detailsOpen}><summary>${L.thinking}</summary><div class="dsh-md">${markdownToHtml(entry.reasoning, options.lang, null, options)}</div></details>`);
     }
     for (const tool of entry.tools ?? []) {
       const argHtml = tool.arguments && tool.arguments.trim() !== ''
@@ -965,7 +965,7 @@ function htmlParts(entries, title, options = {}) {
 
 /** Inner document markup only, for the client-side PDF rasterizer. */
 export function renderHtmlFragment(entries, title, options = {}) {
-  const parts = htmlParts(entries, title, { ...options, detailsOpen: true });
+  const parts = htmlParts(entries, title, { ...options, detailsOpen: true, pdfLayout: true });
   return {
     title: parts.documentTitle,
     bodyHtml: parts.hasContent ? parts.innerHtml : parts.emptyHtml,
