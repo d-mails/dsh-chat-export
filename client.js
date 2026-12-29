@@ -542,6 +542,7 @@ ${fragment?.bodyHtml ?? ''}
 
     function xhtmlBody(html) {
       return String(html)
+        .replace(/&nbsp;/giu, '&#160;')
         .replace(/<br\s*\/?>/giu, '<br/>')
         .replace(/<hr\s*\/?>/giu, '<hr/>')
         .replace(/<img([^>]*?)\/?>/giu, '<img$1/>');
@@ -576,7 +577,7 @@ ${fragment?.bodyHtml ?? ''}
       image.decoding = 'async';
       await new Promise((resolve, reject) => {
         image.onload = () => resolve();
-        image.onerror = () => reject(new Error(t('pdfRenderFailed')));
+        image.onerror = () => reject(new Error(t('pdfRenderFailed') + ' [svg ' + svgString.length + ']'));
         image.src = url;
       });
       const canvas = document.createElement('canvas');
@@ -1199,7 +1200,12 @@ ${fragment?.bodyHtml ?? ''}
       for (let index = 0; index < pages.length; index++) {
         if (isCancelled()) throw new Error('cancelled');
         const pageCss = pages[index].includes('class="katex') && mathStyle !== '' ? baseCss + '\n' + mathStyle : baseCss;
-        const sliceCanvas = await rasterPageHtml(pages[index], pageCss);
+        let sliceCanvas;
+        try {
+          sliceCanvas = await rasterPageHtml(pages[index], pageCss);
+        } catch (pageError) {
+          throw new Error(t('pdfRenderFailed') + ' (page ' + (index + 1) + '/' + total + ', ' + (pageError instanceof Error ? pageError.message : String(pageError)) + ')');
+        }
         const page = composePageCanvas(sliceCanvas, title, index + 1, total);
         jpegPages.push({
           bytes: dataUrlToBytes(page.toDataURL('image/jpeg', 0.92)),

@@ -119,6 +119,7 @@ test('assemblePdf produces a multi-page PDF structure', async () => {
 test('xhtmlBody self-closes void tags for foreignObject', () => {
   const { xhtmlBody } = plugin.__test;
   assert.equal(xhtmlBody('a<br>b<hr><img src="x">'), 'a<br/>b<hr/><img src="x"/>');
+  assert.equal(xhtmlBody('a&nbsp;b'), 'a&#160;b');
 });
 
 test('print fallback wraps the expanded PDF fragment', () => {
